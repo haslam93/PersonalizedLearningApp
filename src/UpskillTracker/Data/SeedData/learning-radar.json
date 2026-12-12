@@ -674,6 +674,51 @@
       "source": "Microsoft Foundry and Microsoft Fabric documentation",
       "notes": "First 15 minutes: read both overviews and draw two boxes: cited document retrieval and shared business meaning. Fabric IQ: https://learn.microsoft.com/en-us/fabric/iq/overview. Done when: one diagram maps a synthetic policy, three entities, their relationships, citations, and permission boundaries to the correct capability, with one failure case for each. Prerequisites: none for this design exercise. Use the Diamond profile only for an existing authorized sandbox; do not connect a work notebook, create capacity, or publish an agent.",
       "addedOn": "2026-10-13"
+    },
+    {
+      "title": "Explore programmatic tool calling in GitHub Copilot",
+      "domain": "GitHub Copilot",
+      "category": "Agentic development",
+      "description": "GitHub Copilot now supports programmatic tool calling in public preview, allowing restricted JavaScript to chain, filter, and loop over tool calls while retaining existing permissions, hooks, and sandbox controls. Evaluate where it reduces model round trips and context noise for repository analysis without weakening approval boundaries.",
+      "targetDate": "2026-12-19",
+      "lane": "Stretch",
+      "type": "Lab",
+      "estimatedHours": 1,
+      "priority": 4,
+      "link": "https://github.blog/changelog/2026-12-10-programmatic-tool-calling-in-github-copilot/",
+      "source": "GitHub Changelog",
+      "notes": "First 15 minutes: read the announcement, confirm a supported client version, and choose one read-only repository-analysis task with measurable steps. Done when: a short comparison records tool calls, elapsed time, context or token use, and permission prompts with the feature enabled and disabled. Prerequisites: a supported GitHub Copilot plan, Copilot CLI 1.0.123+ or another listed supported client, and a small non-sensitive test repository; the preview is disabled by default.",
+      "addedOn": "2026-12-12"
+    },
+    {
+      "title": "Lab the Microsoft Agent Framework A2A client for .NET release candidate",
+      "domain": "Agent Framework",
+      "category": "Agent interoperability",
+      "description": "The Microsoft.Agents.AI.A2A client reached release candidate, enabling a .NET application to consume an A2A-compliant remote agent through the standard AIAgent abstraction with normal or streaming execution. Test the client and its HTTPS and allowed-host protections before the package reaches GA.",
+      "targetDate": "2026-12-26",
+      "lane": "Stretch",
+      "type": "Lab",
+      "estimatedHours": 1.5,
+      "priority": 3,
+      "link": "https://devblogs.microsoft.com/agent-framework/a2a-agent-for-net-reaches-release-candidate/",
+      "source": "Microsoft Agent Framework Blog",
+      "notes": "First 15 minutes: read the announcement and sketch the agent-card discovery, allowed-host validation, and RunAsync flow. Done when: a small local or mock A2A endpoint is called through AIAgent in normal and streaming modes, with a recorded test showing rejection of an unapproved host. Prerequisites: a current .NET SDK and the prerelease Microsoft.Agents.AI.A2A package; use only local or public synthetic data and do not deploy hosting resources.",
+      "addedOn": "2026-12-12"
+    },
+    {
+      "title": "Explore managed identity authentication for APIM external Redis cache",
+      "domain": "Integration Services",
+      "category": "API Management",
+      "description": "Azure API Management can now authenticate to Azure Managed Redis with a system- or user-assigned managed identity in the Early updates channel, removing cache access keys and their rotation lifecycle without changing existing APIM caching policies. Map the identity and RBAC changes needed for a secretless cache design before adopting the preview.",
+      "targetDate": "2027-01-02",
+      "lane": "Stretch",
+      "type": "Learning",
+      "estimatedHours": 1.5,
+      "priority": 3,
+      "link": "https://techcommunity.microsoft.com/blog/integrationsonazureblog/announcing-managed-identity-authentication-for-external-redis-cache-in-azure-api/4580414",
+      "source": "Integrations on Azure Blog",
+      "notes": "First 15 minutes: read the announcement and draw the APIM identity, Redis data-access role, and cache-policy trust path. Done when: an IaC-oriented change plan identifies the identity type, RBAC assignment, rollout check, rollback path, and validation request for a synthetic cached API. Prerequisites: none for the design exercise; implementation requires existing non-production APIM and Azure Managed Redis instances, Early updates availability, and authorized identity and RBAC permissions. Do not provision resources.",
+      "addedOn": "2026-12-12"
     }
   ]
 }
