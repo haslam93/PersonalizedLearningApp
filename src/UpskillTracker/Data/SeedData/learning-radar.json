@@ -674,6 +674,51 @@
       "source": "Microsoft Foundry and Microsoft Fabric documentation",
       "notes": "First 15 minutes: read both overviews and draw two boxes: cited document retrieval and shared business meaning. Fabric IQ: https://learn.microsoft.com/en-us/fabric/iq/overview. Done when: one diagram maps a synthetic policy, three entities, their relationships, citations, and permission boundaries to the correct capability, with one failure case for each. Prerequisites: none for this design exercise. Use the Diamond profile only for an existing authorized sandbox; do not connect a work notebook, create capacity, or publish an agent.",
       "addedOn": "2026-10-13"
+    },
+    {
+      "title": "Evaluate GPT-6.3 Astra for long-running GitHub Copilot tasks",
+      "domain": "GitHub Copilot",
+      "category": "Copilot",
+      "description": "GPT-6.3 Astra is generally available in GitHub Copilot with a gradual rollout across editors, Copilot CLI, the coding agent, and GitHub.com. It is optimized for long-running agentic and terminal work, so a controlled comparison can show whether it completes repository tasks with fewer steps or tokens without reducing review quality.",
+      "targetDate": "2026-12-30",
+      "lane": "Stretch",
+      "type": "Lab",
+      "estimatedHours": 1.5,
+      "priority": 4,
+      "link": "https://github.blog/changelog/2026-12-11-gpt-6-3-astra-in-github-copilot/",
+      "source": "GitHub Changelog",
+      "notes": "First 15 minutes: choose one public or synthetic repository task, define success criteria, and capture the current default model's result. Done when: a short comparison records completion, steps, token use, review findings, and a recommendation for when to select Astra. Prerequisites: an eligible Copilot Pro+, Max, Business, or Enterprise plan, Astra rollout availability, and organization policy enabling the model; usage-based provider pricing may apply.",
+      "addedOn": "2026-12-18"
+    },
+    {
+      "title": "Explore OneLake Catalog Federation GA with an external catalog",
+      "domain": "Microsoft Fabric",
+      "category": "OneLake",
+      "description": "OneLake Catalog Federation is generally available, exposing supported external catalogs in Fabric without copying their data while preserving the source catalog as the authority. Learn the Apache Iceberg REST catalog flow, identity boundaries, and query experience so you can assess when federation is preferable to ingestion or shortcuts.",
+      "targetDate": "2027-01-07",
+      "lane": "Stretch",
+      "type": "Lab",
+      "estimatedHours": 1.5,
+      "priority": 3,
+      "link": "https://community.fabric.microsoft.com/t5/Fabric-Updates-Blog/Bring-your-catalog-not-your-data-How-we-designed-Catalog/ba-p/5464636",
+      "source": "Microsoft Fabric Updates Blog",
+      "notes": "First 15 minutes: read the architecture section and sketch the metadata, identity, authorization, and data paths for one supported catalog. Done when: a one-page design or authorized sandbox query documents the federation flow, source-of-truth boundary, and one tradeoff versus copying data. Prerequisites: none for the design artifact; a hands-on query requires an existing Fabric workspace and capacity, a supported external catalog, credentials, and accessible open-format tables. Do not provision resources or request access.",
+      "addedOn": "2026-12-18"
+    },
+    {
+      "title": "Rehearse one-click deployment rollback on Azure App Service for Linux",
+      "domain": "App Innovation",
+      "category": "App Service",
+      "description": "Azure App Service for Linux added preview code-deployment rollback through Kudu, retaining the two previous deployments and supporting deployment tags. Rehearse the recovery path and its limits so rollback guidance clearly separates application code from settings, connection strings, databases, and other configuration that the feature does not restore.",
+      "targetDate": "2027-01-14",
+      "lane": "Stretch",
+      "type": "Lab",
+      "estimatedHours": 1,
+      "priority": 3,
+      "link": "https://azure.github.io/AppService/2026/12/16/code-deployment-rollback.html",
+      "source": "Azure App Service Blog",
+      "notes": "First 15 minutes: read the rollback limitations and write a three-version deployment and failure scenario using synthetic application data. Done when: a runbook records tagged deployment, failure detection, Kudu rollback, verification, and the separate recovery steps required for configuration or data. Prerequisites: none for a paper runbook; a live rehearsal requires an existing authorized Linux App Service app, Kudu access, code-based deployment, and a current Azure CLI. Do not create or modify production resources.",
+      "addedOn": "2026-12-18"
     }
   ]
 }
