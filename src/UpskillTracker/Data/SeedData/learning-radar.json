@@ -674,6 +674,36 @@
       "source": "Microsoft Foundry and Microsoft Fabric documentation",
       "notes": "First 15 minutes: read both overviews and draw two boxes: cited document retrieval and shared business meaning. Fabric IQ: https://learn.microsoft.com/en-us/fabric/iq/overview. Done when: one diagram maps a synthetic policy, three entities, their relationships, citations, and permission boundaries to the correct capability, with one failure case for each. Prerequisites: none for this design exercise. Use the Diamond profile only for an existing authorized sandbox; do not connect a work notebook, create capacity, or publish an agent.",
       "addedOn": "2026-10-13"
+    },
+    {
+      "title": "Practice the App Service Node.js 26 security patch response",
+      "domain": "App Innovation",
+      "category": "App Service",
+      "description": "App Service rolled out patched Node.js 26 platform runtimes for CVE-2026-143945, a critical memory-corruption issue reachable through JSON.parse(). Practice distinguishing platform-managed runtimes from customer-owned containers or binaries, verifying Node.js 26.15.1 or later, and documenting the restart or rebuild response.",
+      "targetDate": "2027-01-01",
+      "lane": "Stretch",
+      "type": "Lab",
+      "estimatedHours": 2,
+      "priority": 4,
+      "link": "https://azure.github.io/AppService/2026/12/18/node-security-release-app-service-linux.html",
+      "source": "Azure App Service Blog",
+      "notes": "First 15 minutes: read the Linux and Windows notices, then classify three synthetic apps as platform runtime, custom container, or bundled Node binary. Windows notice: https://azure.github.io/AppService/2026/12/18/node-security-release-app-service-windows.html. Done when: a one-page runbook records how to verify the runtime version, when to restart, when to rebuild and redeploy, and what evidence closes the incident for each hosting model. Prerequisites: none for the tabletop exercise; use only an existing authorized test app if validating commands, and do not provision resources.",
+      "addedOn": "2026-12-25"
+    },
+    {
+      "title": "Lab Secure Build vulnerability scanning for App Service Python",
+      "domain": "App Innovation",
+      "category": "App Service",
+      "description": "App Service introduced Secure Build vulnerability scanning in preview for Linux Python apps. It checks deployed Python packages against critical GitHub Advisory Database vulnerabilities through Kudu or Azure CLI, adding a deployment-time operational signal without replacing source and CI scanning.",
+      "targetDate": "2027-01-08",
+      "lane": "Stretch",
+      "type": "Lab",
+      "estimatedHours": 2,
+      "priority": 4,
+      "link": "https://azure.github.io/AppService/2026/12/21/secure-build-python.html",
+      "source": "Azure App Service Blog",
+      "notes": "First 15 minutes: read the preview announcement and sketch where Secure Build fits beside dependency scanning in source control and CI. Done when: a short lab report captures one scan from Kudu or az webapp secure-build, the package and advisory evidence returned, remediation steps, and the control's coverage gaps. Prerequisites: Azure CLI 2.91.0 and an existing authorized Linux Python App Service app for hands-on scanning; otherwise complete the workflow and evidence design without provisioning resources.",
+      "addedOn": "2026-12-25"
     }
   ]
 }
