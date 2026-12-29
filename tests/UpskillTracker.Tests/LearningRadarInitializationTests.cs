@@ -31,18 +31,30 @@ public sealed class LearningRadarInitializationTests
     }
 
     [Fact]
-    public async Task New_plan_starts_with_a_four_hour_review_week_and_no_missed_seeds()
+    public async Task New_plan_leads_with_guided_labs_and_keeps_the_deadline_reviews()
     {
         await using var app = new PortalApplicationFactory();
         await using var db = await app.OpenDatabaseAsync();
-        var today = new DateTime(2026, 12, 28, 0, 0, 0, DateTimeKind.Utc);
+        var today = new DateTime(2026, 12, 29, 0, 0, 0, DateTimeKind.Utc);
         var active = (await db.TrainingItems.ToListAsync()).Where(TrainingPlanPrioritizer.IsActionable).ToList();
-        Assert.All(active, item => Assert.True(item.TargetDate > today, item.Title));
+        Assert.All(active, item => Assert.True(item.TargetDate >= today, item.Title));
         var firstWeek = TrainingPlanPrioritizer.OrderForFocus(active, today)
             .Where(item => item.TargetDate <= today.AddDays(7)).ToList();
-        Assert.Equal(6, firstWeek.Count);
-        Assert.Equal(4m, firstWeek.Sum(item => item.EstimatedHours));
-        Assert.Contains("who pays", firstWeek[0].Title);
+        var catalog = app.Services.GetRequiredService<LearningRadarCatalog>();
+        var labs = firstWeek.Where(item => item.Type == TrainingItemType.Lab).ToList();
+        Assert.Equal(6, labs.Count);
+        Assert.Equal(7m, labs.Sum(item => item.EstimatedHours));
+        Assert.All(labs, item =>
+        {
+            Assert.True(item.TargetDate <= today.AddDays(5));
+            Assert.NotEmpty(Assert.IsType<LabGuide>(catalog.GetGuide(item)).Steps);
+            Assert.DoesNotContain(catalog.GetGuide(item)!.CustomerQuestion, item.Notes);
+        });
+        Assert.Equal(9m, firstWeek.Sum(item => item.EstimatedHours));
+        Assert.Contains("Fabric Eventhouse", firstWeek[0].Title);
+        Assert.Contains(firstWeek, item => item.Title.Contains("who pays") && item.TargetDate == today);
+        Assert.Contains(firstWeek, item => item.Title.Contains(".NET 8") && item.TargetDate == today);
+        Assert.Contains(firstWeek, item => item.Title.Contains("Power BI") && item.TargetDate == today.AddDays(6));
         var resources = await db.Resources.ToListAsync();
         Assert.All(firstWeek, item =>
         {
@@ -50,6 +62,52 @@ public sealed class LearningRadarInitializationTests
             Assert.NotNull(LearningInsightsBuilder.ReadBrief(item.Notes));
             Assert.Contains($"Link: {TaskResourceMatcher.GetMatches(item, resources, 1).Single().Url}", item.Notes);
         });
+    }
+
+    [Theory]
+    [InlineData(TrackerStatus.NotStarted, 0, "", true)]
+    [InlineData(TrackerStatus.NotStarted, 0, "Demo recorded", false)]
+    [InlineData(TrackerStatus.NotStarted, 15, "", false)]
+    [InlineData(TrackerStatus.InProgress, 0, "", false)]
+    [InlineData(TrackerStatus.Blocked, 0, "", false)]
+    [InlineData(TrackerStatus.Completed, 100, "", false)]
+    public async Task Lab_week_moves_only_unstarted_original_reviews_once(
+        TrackerStatus status, int progress, string evidence, bool shouldMove)
+    {
+        await using var app = new PortalApplicationFactory();
+        await using var db = await app.OpenDatabaseAsync();
+        const string marker = "architect-lab-week-2026-12-v1";
+        db.AppMetadataEntries.Remove(await db.AppMetadataEntries.SingleAsync(row => row.Key == marker));
+        var oldDate = new DateTime(2026, 12, 30, 0, 0, 0, DateTimeKind.Utc);
+        var review = await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Review the Agent Framework Python"));
+        var newDate = review.TargetDate;
+        review.TargetDate = oldDate;
+        review.Status = status;
+        review.ProgressPercent = progress;
+        review.Evidence = evidence;
+        review.Notes += "\nPersonal reminder";
+        var edited = await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Check the Node.js 26 patch"));
+        edited.TargetDate = oldDate.AddDays(4);
+        var differentSource = await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Replace retired Copilot models"));
+        differentSource.TargetDate = oldDate.AddDays(1);
+        differentSource.Notes = "My own item";
+        await db.SaveChangesAsync();
+        await DatabaseInitializer.InitializeAsync(app.Services);
+        await db.Entry(review).ReloadAsync();
+        await db.Entry(edited).ReloadAsync();
+        await db.Entry(differentSource).ReloadAsync();
+        Assert.Equal(shouldMove ? newDate : oldDate, review.TargetDate);
+        Assert.Equal(status, review.Status);
+        Assert.Equal(progress, review.ProgressPercent);
+        Assert.Equal(evidence, review.Evidence);
+        Assert.EndsWith("Personal reminder", review.Notes);
+        Assert.Equal(oldDate.AddDays(4), edited.TargetDate);
+        Assert.Equal(oldDate.AddDays(1), differentSource.TargetDate);
+        review.TargetDate = oldDate;
+        await db.SaveChangesAsync();
+        await DatabaseInitializer.InitializeAsync(app.Services);
+        await db.Entry(review).ReloadAsync();
+        Assert.Equal(oldDate, review.TargetDate);
     }
 
     private static async Task VerifyRadarUpgradeAsync(PortalApplicationFactory app, string culture)
@@ -166,6 +224,17 @@ public sealed class LearningRadarInitializationTests
             Assert.Equal(personalItem.Notes, preserved.Notes);
             Assert.Equal(personalItem.Evidence, preserved.Evidence);
         }
+
+        using var scope = app.Services.CreateScope();
+        var tracker = scope.ServiceProvider.GetRequiredService<TrackerService>();
+        var card = (await tracker.GetTrainingItemsAsync()).Single(item => item.Title == personalItem.Title);
+        Assert.True(await tracker.UpdateTrainingProgressAsync(card, TrackerStatus.InProgress, 75));
+        Assert.False(await tracker.UpdateTrainingProgressAsync(card, TrackerStatus.Completed));
+        var refreshed = (await tracker.GetTrainingItemsAsync()).Single(item => item.Id == card.Id);
+        Assert.Equal(75, refreshed.ProgressPercent);
+        Assert.True(await tracker.UpdateTrainingProgressAsync(refreshed, TrackerStatus.Completed));
+        Assert.Single((await tracker.GetLearningHistoryAsync()).Activities, row =>
+            row.SourceId == card.Id && row.Type == LearningActivityType.ItemCompleted);
 
         using var client = app.CreatePortalClient();
         using var health = await client.GetAsync("/healthz");

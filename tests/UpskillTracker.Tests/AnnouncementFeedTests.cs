@@ -11,6 +11,56 @@ namespace UpskillTracker.Tests;
 public sealed class AnnouncementFeedTests
 {
     [Fact]
+    public async Task FeedFlagsConcreteChangesButNotSecurityMarketingOrNegatedHeadlines()
+    {
+        using var handler = new FixtureHandler(uri => uri.Host switch
+        {
+            "blog.github.com" => Feed([
+                Entry("Copilot code review billing will default to the organization", "https://example.com/payer"),
+                Entry("SDK maintenance: no breaking changes", "https://example.com/safe"),
+                Entry("New APIs", "https://example.com/move", summary: "Legacy endpoints are no longer supported."),
+                Entry("New GitHub tools", "https://example.com/tools", summary: "Upgrade by January 15.")]),
+            "community.fabric.microsoft.com" => Feed([
+                Entry("Fabric apps are generally available", "https://example.com/apps"),
+                Entry("Microsoft Fabric tips for administrators", "https://example.com/tips",
+                    summary: "Choose a workspace. The post Microsoft Fabric tips for administrators appeared first on Microsoft Fabric Blog."),
+                Entry("New sample now generally available", "https://example.com/sample")]),
+            "www.microsoft.com" when uri.AbsolutePath.Contains("/security/") => Feed([
+                Entry("Security advisory for a supported product", "https://example.com/advisory"),
+                Entry("Security best practices for the new year", "https://example.com/blog")]),
+            "simonwillison.net" => Feed([
+                Entry("My review of Fabric Apps GA", "https://example.com/opinion"),
+                Entry("Breaking changes in the SDK", "https://example.com/sdk")]),
+            _ => Feed([])
+        });
+        using var client = new HttpClient(handler);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = new AnnouncementFeedService(client, cache, NullLogger<AnnouncementFeedService>.Instance);
+        var posts = (await service.RefreshAsync()).ToDictionary(item => new Uri(item.Url).AbsolutePath);
+        Assert.Equal("Billing change", posts["/payer"].ImpactReason);
+        Assert.Equal("Security advisory", posts["/advisory"].ImpactReason);
+        Assert.Equal("Support or retirement", posts["/move"].ImpactReason);
+        Assert.Equal("Action required", posts["/tools"].ImpactReason);
+        Assert.Equal("Generally available", posts["/apps"].ImpactReason);
+        Assert.Equal("Choose a workspace.", posts["/tips"].Summary);
+        Assert.Equal("Breaking change", posts["/sdk"].ImpactReason);
+        foreach (var path in new[] { "/safe", "/blog", "/tips", "/sample", "/opinion" })
+            Assert.Null(posts[path].ImpactReason);
+    }
+
+    [Fact]
+    public void HighImpactComesFirstWithinUnreadAndSeenGroups()
+    {
+        var today = DateTime.UtcNow.Date;
+        var routine = new AnnouncementItem { PublishedUtc = today };
+        var seen = new AnnouncementItem { PublishedUtc = today, ImpactReason = "Billing change" };
+        var earlier = new AnnouncementItem { PublishedUtc = today.AddDays(-2), ImpactReason = "Breaking change" };
+        var later = new AnnouncementItem { PublishedUtc = today.AddDays(-1), ImpactReason = "Action required" };
+        var ordered = AnnouncementFeedService.OrderForReading([seen, routine, earlier, later], item => item == seen);
+        Assert.Equal([later, earlier, routine, seen], ordered.ToArray());
+    }
+
+    [Fact]
     public async Task FailedRefreshDoesNotEraseTheLastGoodFeed()
     {
         using var handler = new FeedHandler();
@@ -125,8 +175,8 @@ public sealed class AnnouncementFeedTests
     }
 
     private static string Feed(IEnumerable<string> entries) => $"<rss><channel>{string.Join("", entries)}</channel></rss>";
-    private static string Entry(string title, string url, string date = "Tue, 13 Oct 2026 08:00:00 GMT")
-        => $"<item><title>{SecurityElement.Escape(title)}</title><link>{SecurityElement.Escape(url)}</link><pubDate>{date}</pubDate></item>";
+    private static string Entry(string title, string url, string date = "Tue, 13 Oct 2026 08:00:00 GMT", string summary = "")
+        => $"<item><title>{SecurityElement.Escape(title)}</title><link>{SecurityElement.Escape(url)}</link><description>{SecurityElement.Escape(summary)}</description><pubDate>{date}</pubDate></item>";
 
     private sealed class FixtureHandler(Func<Uri, string> payload) : HttpMessageHandler
     {

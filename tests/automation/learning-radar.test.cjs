@@ -18,6 +18,7 @@ function validate(value, rule, location) {
             if (Object.hasOwn(value, key)) validate(value[key], child, `${location}.${key}`);
         }
     }
+    if (rule.minItems !== undefined) assert.ok(value.length >= rule.minItems, `${location}: too few items`);
     if (rule.items) value.forEach((item, index) => validate(item, rule.items, `${location}[${index}]`));
     if (rule.enum) assert.ok(rule.enum.includes(value), `${location}: invalid enum`);
     if (rule.maxLength !== undefined) assert.ok(value.length <= rule.maxLength, `${location}: too long`);
@@ -40,5 +41,11 @@ test("the complete curated learning radar satisfies its declared schema", () => 
     assert.equal(new Set(titles).size, titles.length, "Radar titles must be unique.");
     for (const item of document.items) {
         assert.ok(item.title.trim() && item.domain.trim() && item.description.trim(), "Required learning text must not be blank.");
+        if (!item.guide) continue;
+        assert.equal(item.type, "Lab", `${item.title}: only lab cards display guides`);
+        assert.ok(item.guide.setup.trim() && item.guide.customerQuestion.trim(), `${item.title}: missing setup or customer question`);
+        for (const step of item.guide.steps) {
+            assert.ok(step.title.trim() && step.instructions.trim(), `${item.title}: empty guide step`);
+        }
     }
 });

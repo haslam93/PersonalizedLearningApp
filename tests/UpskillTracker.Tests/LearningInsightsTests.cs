@@ -176,6 +176,14 @@ public class LearningInsightsTests
         => Assert.Equal(hours, LearningInsightsBuilder.RemainingHours(Item(1, status: status, progress: progress)));
 
     [Fact]
+    public void QuarterProgressOnAnHourLabLeavesFortyFiveMinutes()
+    {
+        var lab = Item(1, status: TrackerStatus.InProgress, progress: 25);
+        lab.EstimatedHours = 1m;
+        Assert.Equal(45m, 60m * LearningInsightsBuilder.RemainingHours(lab));
+    }
+
+    [Fact]
     public void OptionalOverdueWorkDoesNotCrowdOutCoreLearning()
     {
         var optional = Item(1);

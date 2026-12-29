@@ -3,11 +3,18 @@
 @using UpskillTracker.Services
 @inject TrackerService TrackerService
 @inject BrowserTimeZoneService BrowserTimeZone
+@inject UpskillTracker.Data.LearningRadarCatalog Catalog
 @inject ISnackbar Snackbar
 
 <section class="learning-studio" aria-labelledby="studio-title">
     <div class="studio-heading">
         <h2 id="studio-title">Your learning week</h2>
+        @if (guidedLabCount > 0)
+        {
+            <a class="studio-text-link guided-labs-link" href="?view=plan&focus=labs">
+                <MudIcon Icon="@Icons.Material.Outlined.Science" Size="Size.Small" /> Guided labs (@guidedLabCount) &rarr;
+            </a>
+        }
         <time class="studio-date" datetime="@Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
             <MudIcon Icon="@Icons.Material.Outlined.CalendarToday" Size="Size.Small" /> @Today.ToString("dddd, MMMM d")
         </time>
@@ -22,10 +29,15 @@
             @if (NextItem is { } focus)
             {
                 var brief = LearningInsightsBuilder.ReadBrief(focus.Notes);
+                var guide = Catalog.GetGuide(focus);
                 var references = TaskResourceMatcher.GetMatches(focus, Resources, brief.HasValue ? 1 : 2);
                 <h3 id="focus-title" tabindex="-1" @ref="focusTitle">@focus.Title</h3>
                 <div class="focus-context">
                     <strong>@focus.Domain</strong>
+                    @if (guide is not null)
+                    {
+                        <span>@focus.Category</span>
+                    }
                     <span><MudIcon Icon="@Icons.Material.Outlined.Event" Size="Size.Small" /> @TrainingPlanPrioritizer.GetAttentionLabel(focus, Today)</span>
                     <span>@FormatEffort(LearningInsightsBuilder.RemainingHours(focus)) left</span>
                     <span>@focus.ProgressPercent% recorded progress</span>
@@ -77,13 +89,18 @@
                     }
                 </div>
                 <div class="studio-actions">
-                    <MudButton Color="Color.Primary" Variant="Variant.Outlined" OnClick="@(() => OnOpenPlan.InvokeAsync(new PlanNavigationRequest("All work", focus.Id)))">Open in plan</MudButton>
+                    <TrainingCardActions @key="focus.Id" Item="focus" ShowStart="false" Disabled="@Session.IsStarting" OnChanged="ProgressChangedAsync" />
+                    <button type="button" class="studio-text-button" @onclick="@(() => OnOpenPlan.InvokeAsync(new PlanNavigationRequest("All work", focus.Id)))">Open in plan</button>
                     <a class="studio-text-link" href="#recall-practice">Try active recall <span aria-hidden="true">&darr;</span></a>
                     @if (focus.Id != agenda.FirstOrDefault()?.Id)
                     {
                         <button type="button" class="studio-text-button" @onclick="ResetFocus">Return to the recommended step</button>
                     }
                 </div>
+                @if (guide is not null)
+                {
+                    <LabWalkthrough @key="guide" Guide="guide" />
+                }
             }
             else
             {
@@ -113,12 +130,12 @@
             }
             else
             {
-                <p>@(hasUrgent ? "Due within seven days or already overdue." : "Choose a step to see its session guide.")</p>
-                <ol>
-                    @foreach (var item in agenda.Take(6))
+                <p>@(hasUrgent ? "Due in the next seven days or overdue." : "Choose a step to see its session guide.")</p>
+                <ol id="agenda-steps">
+                    @foreach (var item in agenda.Take(showAllSteps ? agenda.Count : AgendaPreviewCount))
                     {
                         var selected = item.Id == NextItem?.Id;
-                        <li @key="item.Id">
+                        <li class="step-row" @key="item.Id">
                             <button type="button" class="agenda-item" aria-pressed="@(selected ? "true" : "false")"
                                     aria-controls="focus-title" @onclick="@(() => SelectFocus(item.Id))">
                                 <time datetime="@item.TargetDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
@@ -126,13 +143,20 @@
                                 </time>
                                 <span class="agenda-topic">
                                     <strong>@item.Title</strong>
-                                    <span>@FormatEffort(LearningInsightsBuilder.RemainingHours(item)) &middot; @item.Domain</span>
+                                    <span>@(item.Type == TrainingItemType.Lab ? "Lab · " : "")@FormatEffort(LearningInsightsBuilder.RemainingHours(item)) &middot; @item.Domain</span>
                                 </span>
-                                <MudIcon Icon="@(selected ? Icons.Material.Filled.PlayCircle : Icons.Material.Outlined.ChevronRight)" Size="Size.Small" />
                             </button>
+                            <TrainingCardActions Item="item" Compact="true" OnChanged="ProgressChangedAsync" Disabled="@Session.IsStarting" />
                         </li>
                     }
                 </ol>
+                @if (agenda.Count > AgendaPreviewCount)
+                {
+                    <button type="button" class="studio-text-button agenda-expand" aria-controls="agenda-steps"
+                            aria-expanded="@(showAllSteps ? "true" : "false")" @onclick="@(() => showAllSteps = !showAllSteps)">
+                        @(showAllSteps ? "Show fewer" : $"Show {agenda.Count - AgendaPreviewCount} more")
+                    </button>
+                }
             }
             <a class="studio-text-link" href="@(hasUrgent ? "?view=plan&focus=urgent" : "?view=plan")">
                 @(hasUrgent ? "Open urgent reviews in Plan" : "Open the full plan") <span aria-hidden="true">&rarr;</span>
@@ -287,6 +311,9 @@
     private IReadOnlyList<LearningDay> week = [];
     private IReadOnlyList<RecallReview> reviews = [];
     private IReadOnlyList<TrainingItem> agenda = [];
+    private const int AgendaPreviewCount = 6;
+    private int guidedLabCount;
+    private bool showAllSteps;
     private bool hasUrgent;
     private ElementReference focusTitle;
     private bool focusChanged;
@@ -320,6 +347,7 @@
         var urgent = actionable.Where(item => TrainingPlanPrioritizer.IsUrgentReview(item, today)).ToList();
         hasUrgent = urgent.Count > 0;
         agenda = hasUrgent ? urgent : actionable.Take(6).ToList();
+        guidedLabCount = Snapshot.TrainingItems.Count(item => Catalog.GetGuide(item) is not null);
         if (Session.FocusItemId is not null && NextItem?.Id != Session.FocusItemId)
         {
             ResetFocus();
@@ -362,6 +390,12 @@
         Session.StartMessage = null;
     }
 
+    private Task ProgressChangedAsync()
+    {
+        Session.StartMessage = null;
+        return OnDataChanged.InvokeAsync();
+    }
+
     private async Task StartSessionAsync()
     {
         if (Session.IsStarting || NextItem is not { } item) return;
@@ -381,7 +415,7 @@
                 Session.FocusItemId = started.Id;
                 selectedReviewId = started.Id;
                 referenceRevealed = false;
-                Session.StartMessage = "Session started. This does not add progress or log study time. Use Open in plan to record what you finished.";
+                Session.StartMessage = "Session started. This does not add progress or log study time.";
             }
         }
         catch (TrackerStorageUnavailableException ex)

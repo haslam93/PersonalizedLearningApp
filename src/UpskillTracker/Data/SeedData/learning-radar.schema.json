@@ -23,6 +23,29 @@
           "link": { "type": "string", "format": "uri", "maxLength": 500, "description": "Primary HTTPS announcement or docs link; also imported into Resources." },
           "source": { "type": "string", "maxLength": 200, "description": "Where the item was discovered, e.g. 'GitHub Changelog'." },
           "notes": { "type": "string", "maxLength": 3000 },
+          "guide": {
+            "type": "object",
+            "description": "Optional guided lab. Render instructions and code as plain text.",
+            "required": ["setup", "steps", "customerQuestion"],
+            "properties": {
+              "setup": { "type": "string", "maxLength": 600 },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["title", "instructions"],
+                  "properties": {
+                    "title": { "type": "string", "maxLength": 100 },
+                    "instructions": { "type": "string", "maxLength": 750 },
+                    "code": { "type": "string", "maxLength": 2000 },
+                    "reference": { "type": "string", "format": "uri", "maxLength": 500 }
+                  }
+                }
+              },
+              "customerQuestion": { "type": "string", "maxLength": 400 }
+            }
+          },
           "addedOn": { "type": "string", "format": "date", "description": "Date the radar proposed this item." }
         }
       }

@@ -377,20 +377,61 @@ public class TrackerService(
     {
         return await ExecuteWriteAsync(async db =>
         {
-            var item = await db.TrainingItems.SingleAsync(item => item.Id == id);
+            var item = await db.TrainingItems.AsNoTracking().SingleAsync(item => item.Id == id);
             if (item.Status == TrackerStatus.NotStarted)
             {
-                var now = DateTime.UtcNow;
-                item.Status = TrackerStatus.InProgress;
-                item.LastStatusChangedUtc = now;
-                item.UpdatedUtc = now;
-                await db.SaveChangesAsync();
-                await LearningActivityRecorder.TryRecordAsync(db,
-                    BuildTrainingActivity(item, LearningActivityType.ItemStarted, now), logger);
+                await TryChangeProgressAsync(db, item, TrackerStatus.InProgress, item.ProgressPercent);
+                return await db.TrainingItems.AsNoTracking().SingleAsync(row => row.Id == id);
             }
 
-            return item.Clone();
+            return item;
         }, "start a learning session");
+    }
+
+    public Task<bool> UpdateTrainingProgressAsync(TrainingItem displayed, TrackerStatus status, int? percent = null)
+    {
+        if (status is not (TrackerStatus.InProgress or TrackerStatus.Blocked or TrackerStatus.Completed))
+        {
+            throw new ArgumentOutOfRangeException(nameof(status));
+        }
+        if (percent.HasValue && (status != TrackerStatus.InProgress || percent is < 1 or > 99))
+        {
+            throw new ArgumentOutOfRangeException(nameof(percent));
+        }
+
+        return ExecuteWriteAsync(async db =>
+        {
+            var item = await db.TrainingItems.AsNoTracking().SingleOrDefaultAsync(row => row.Id == displayed.Id);
+            if (item is null || item.UpdatedUtc != displayed.UpdatedUtc || item.Status == TrackerStatus.Completed ||
+                (percent.HasValue && (item.Status == TrackerStatus.Blocked || percent <= item.ProgressPercent)) ||
+                (status == item.Status && !percent.HasValue))
+            {
+                return false;
+            }
+
+            return await TryChangeProgressAsync(db, item, status, percent ?? item.ProgressPercent);
+        }, "update learning progress");
+    }
+
+    private async Task<bool> TryChangeProgressAsync(TrackerDbContext db, TrainingItem item, TrackerStatus status, int percent)
+    {
+        var previousVersion = item.UpdatedUtc;
+        var activity = ApplyTrainingProgress(item, status, percent, DateTime.UtcNow);
+
+        // The agenda and focus card can show the same step. Only the winning write records activity.
+        var changed = await db.TrainingItems
+            .Where(row => row.Id == item.Id && row.UpdatedUtc == previousVersion)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(row => row.Status, item.Status)
+                .SetProperty(row => row.ProgressPercent, item.ProgressPercent)
+                .SetProperty(row => row.CompletedUtc, item.CompletedUtc)
+                .SetProperty(row => row.LastStatusChangedUtc, item.LastStatusChangedUtc)
+                .SetProperty(row => row.UpdatedUtc, item.UpdatedUtc));
+        if (changed == 1 && activity is not null)
+        {
+            await LearningActivityRecorder.TryRecordAsync(db, activity, logger);
+        }
+        return changed == 1;
     }
 
     public async Task SaveTrainingItemAsync(TrainingItem item)
@@ -427,59 +468,20 @@ public class TrackerService(
             else
             {
                 var existing = await db.TrainingItems.FirstAsync(existingItem => existingItem.Id == item.Id);
-                var statusChanged = existing.Status != item.Status;
-                var previousStatus = existing.Status;
-                var previousProgress = existing.ProgressPercent;
-                var normalizedProgress = item.Status == TrackerStatus.Completed ? 100 : item.ProgressPercent;
                 existing.Title = item.Title;
                 existing.Domain = item.Domain;
                 existing.Category = item.Category;
                 existing.Description = item.Description;
                 existing.TargetDate = normalizedTargetDate;
-                existing.Status = item.Status;
                 existing.Lane = item.Lane;
                 existing.Type = item.Type;
-                existing.ProgressPercent = normalizedProgress;
                 existing.EstimatedHours = item.EstimatedHours;
                 existing.Priority = item.Priority;
                 existing.ProjectDriven = item.ProjectDriven;
                 existing.Notes = item.Notes;
                 existing.Evidence = item.Evidence;
-                existing.UpdatedUtc = now;
-
-                if (statusChanged)
-                {
-                    existing.LastStatusChangedUtc = now;
-                }
-
-                if (item.Status == TrackerStatus.Completed)
-                {
-                    existing.CompletedUtc ??= now;
-                }
-                else if (statusChanged)
-                {
-                    existing.CompletedUtc = null;
-                }
-
+                activity = ApplyTrainingProgress(existing, item.Status, item.ProgressPercent, now);
                 await db.SaveChangesAsync();
-
-                if (item.Status == TrackerStatus.Completed && previousStatus != TrackerStatus.Completed)
-                {
-                    activity = BuildTrainingActivity(
-                        existing,
-                        existing.Type == TrainingItemType.Certification
-                            ? LearningActivityType.CertificationEarned
-                            : LearningActivityType.ItemCompleted,
-                        now);
-                }
-                else if (item.Status == TrackerStatus.InProgress && previousStatus != TrackerStatus.InProgress)
-                {
-                    activity = BuildTrainingActivity(existing, LearningActivityType.ItemStarted, now);
-                }
-                else if (normalizedProgress > previousProgress)
-                {
-                    activity = BuildTrainingActivity(existing, LearningActivityType.ProgressUpdated, now);
-                }
             }
 
             if (activity is not null)
@@ -487,6 +489,34 @@ public class TrackerService(
                 await LearningActivityRecorder.TryRecordAsync(db, activity, logger);
             }
         }, "save training item");
+    }
+
+    private static LearningActivity? ApplyTrainingProgress(TrainingItem item, TrackerStatus status, int percent, DateTime now)
+    {
+        var statusChanged = item.Status != status;
+        var previousProgress = item.ProgressPercent;
+        item.Status = status;
+        item.ProgressPercent = status == TrackerStatus.Completed ? 100 : percent;
+        item.UpdatedUtc = now;
+        if (statusChanged)
+        {
+            item.LastStatusChangedUtc = now;
+            item.CompletedUtc = null;
+        }
+        if (status == TrackerStatus.Completed)
+        {
+            item.CompletedUtc ??= now;
+        }
+
+        return status switch
+        {
+            TrackerStatus.Completed when statusChanged => BuildTrainingActivity(item,
+                item.Type == TrainingItemType.Certification
+                    ? LearningActivityType.CertificationEarned : LearningActivityType.ItemCompleted, now),
+            TrackerStatus.InProgress when statusChanged => BuildTrainingActivity(item, LearningActivityType.ItemStarted, now),
+            _ when item.ProgressPercent > previousProgress => BuildTrainingActivity(item, LearningActivityType.ProgressUpdated, now),
+            _ => null
+        };
     }
 
     public async Task DeleteTrainingItemAsync(int id)

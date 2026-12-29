@@ -2,7 +2,7 @@
 title: Copilot project memory
 description: Persistent summary of the Azure AI Upskilling Hub application, GitHub configuration, deployment model, and maintenance instructions for future coding sessions
 author: Microsoft
-ms.date: 2026-12-28
+ms.date: 2026-12-29
 ms.topic: reference
 keywords:
   - copilot
@@ -53,6 +53,8 @@ When making meaningful changes, update this file and also update
   * `LearningStudio` is the Dashboard's primary experience: ranked next action, resource links, Learn / Apply / Recall guide, topic progress map, and local-week activity chart
   * 15/30/60-minute budgets are planning guides, not timers or logged study time; map percentages represent recorded plan progress, not proficiency
   * default to 15 minutes; `StartTrainingItemAsync` changes only NotStarted to InProgress and records one start without inventing progress or overwriting notes/evidence
+  * `TrainingCardActions` uses `TrackerService.UpdateTrainingProgressAsync` with the displayed version. A conditional update touches only progress, status and timestamps; only its winner records activity. Refresh stale cards, never overwrite an unrelated editor draft or silently reopen completed work.
+  * `LearningRadarCatalog` supplies imported items and optional `LabWalkthrough` guides by trimmed lab title. Keep structured steps in published JSON, not in the learner's notes. Use public HTTPS sources, synthetic examples and explicit approval/cost boundaries. Never execute guide snippets in the app.
   * `LearningStudioSession.FocusItemId` retains an explicitly chosen agenda or Products step within the current visit; selecting a step must not start it, log progress, or change deadlines
   * `LearningInsightsBuilder.ReadBrief` extracts the first step and completion criteria from structured radar notes; keep the exact primary resource available, never a private notebook shortcut
   * `LearningInsightsBuilder` computes topic progress, local-week counts, remaining effort, and self-assessed 1/3/7-day recall intervals
@@ -67,6 +69,7 @@ When making meaningful changes, update this file and also update
   * the ten weekly Microsoft Fabric steps follow the AI capstone, then production hardening, an OpenText-style content scenario, a DP-600 gap assessment, and a customer architecture review
   * the one-time `fabric-opentext-events-priorities-v2` refresh updates existing seeded titles and scheduling while preserving status, progress, notes, evidence, and completion history
   * `return-schedule-2026-12-v1` reschedules only missed known seeds, the three exact old architecture/capstone defaults and the January 1 optional code-review default. Save the marker with the changes; never roll forward dates on each startup. Radar rescheduling requires both a known title and its import marker. New radar entries keep their own dates and lanes.
+  * `?view=plan&focus=labs` includes all guided labs, even after completion. Six labs (seven hours) run Dec 29 to Jan 3. `architect-lab-week-2026-12-v1` shifts three priority-4 reading defaults once, only on exact original dates with import marker, source, unstarted status, zero progress and empty evidence. Keep the agenda expandable.
   * certifications reuse the existing `TrainingItems` table with `TrainingItemType.Certification`, avoiding a production schema migration
   * the Certifications tab tracks target date, progress, status, preparation notes, and evidence and can import curated Microsoft, GitHub, and Databricks goals
   * GH-600 is seeded as completed. The AI-103 and DP-600 study targets come from `CertificationCatalog` (June 18 and August 13, 2027).
@@ -112,6 +115,7 @@ When making meaningful changes, update this file and also update
   * deletions of personal learning records and channels require a confirmation dialog; `MudDialogProvider` is registered in MainLayout
 * Live feed behavior:
   * the Dashboard shows a server-side cached feed of official Microsoft announcements
+  * GitHub Changelog and Microsoft Security Blog are official sources. Derive `ImpactReason` from explicit changes in the visible text, not the publisher alone. Keep impact transient, sort unread before seen and high impact before routine within each group, and keep both filters usable with zero matches.
   * each filtered feed initially displays six announcements and can be expanded in six-item increments
   * users can open an announcement directly or save it into the shared Resources library
   * core Dashboard rendering must not wait for external feed HTTP calls; total source failure throws rather than caching an empty success

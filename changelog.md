@@ -2,7 +2,7 @@
 title: Changelog
 description: Chronological record of major product, infrastructure, deployment, authentication, and documentation changes for Hammad's Learning Portal
 author: Microsoft
-ms.date: 2026-12-28
+ms.date: 2026-12-29
 ms.topic: reference
 keywords:
   - changelog
@@ -12,6 +12,15 @@ keywords:
   - deployment
 estimated_reading_time: 6
 ---
+
+## 2026-12-29
+
+### Guided lab week and card updates
+
+* Added direct completion, progress milestones, blocking and resume on learning cards. Conditional updates protect newer edits and preserve notes, evidence and history.
+* Added six guided architecture labs with public references, examples and customer questions. The seven-hour sequence covers real-time Fabric and Foundry, access and reliability, APIM v2, Content Understanding, GitHub AI costs and a Perception tabletop exercise.
+* Added a bookmarkable guided-labs filter and an expandable agenda. Moved three untouched review dates once, preserving personal schedules and existing progress. No schema or infrastructure changes.
+* Added Microsoft Security and GitHub Changelog feeds, explained high-impact flags and filters for impact and seen status. Simplified feed metadata and learning cards in both themes.
 
 ## 2026-12-28
 

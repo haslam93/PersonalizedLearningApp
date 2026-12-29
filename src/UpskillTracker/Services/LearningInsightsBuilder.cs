@@ -133,7 +133,7 @@ public static class LearningInsightsBuilder
     public static decimal RemainingHours(TrainingItem item)
         => item.Status == TrackerStatus.Completed
             ? 0
-            : Math.Round(Math.Max(0, item.EstimatedHours) * (100 - Math.Clamp(item.ProgressPercent, 0, 100)) / 100, 1);
+            : Math.Max(0, item.EstimatedHours) * (100 - Math.Clamp(item.ProgressPercent, 0, 100)) / 100;
 
     private static RecallConfidence GetConfidence(NoteEntry note)
         => Enum.GetValues<RecallConfidence>()

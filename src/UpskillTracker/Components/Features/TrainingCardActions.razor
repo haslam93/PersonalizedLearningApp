@@ -1,0 +1,102 @@
+@inject TrackerService TrackerService
+@inject ISnackbar Snackbar
+
+@if (Item.Status != TrackerStatus.Completed)
+{
+    <div class="card-actions @(Compact ? "card-actions-compact" : "")" role="group"
+         aria-label="@($"Update {Item.Title}")" aria-busy="@(saving ? "true" : "false")">
+        <button type="button" class="card-complete" disabled="@Unavailable"
+                title="@($"Mark complete: {Item.Title}")" aria-label="@($"Mark complete: {Item.Title}")"
+                @onclick="@(() => ChangeAsync(TrackerStatus.Completed))">
+            @if (Compact)
+            {
+                <MudIcon Class="unfinished-step" Icon="@Icons.Material.Filled.RadioButtonUnchecked" Size="Size.Small" />
+            }
+            <MudIcon Class="complete-step" Icon="@Icons.Material.Outlined.CheckCircle" Size="Size.Small" />
+            @if (!Compact)
+            {
+                <span>@(saving ? "Saving..." : "Mark complete")</span>
+            }
+        </button>
+        @if (!Compact)
+        {
+            <button type="button" class="card-progress" disabled="@Unavailable"
+                    aria-expanded="@(expanded ? "true" : "false")"
+                    aria-label="@($"Progress options for {Item.Title}")" @onclick="@(() => expanded = !expanded)">
+                Progress <MudIcon Icon="@(expanded ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small" />
+            </button>
+            @if (expanded)
+            {
+                <div class="card-progress-options">
+                    @if (Item.Status == TrackerStatus.Blocked)
+                    {
+                        <button type="button" disabled="@Unavailable" @onclick="@(() => ChangeAsync(TrackerStatus.InProgress))">Resume</button>
+                    }
+                    else
+                    {
+                        @if (ShowStart && Item.Status == TrackerStatus.NotStarted)
+                        {
+                            <button type="button" disabled="@Unavailable" @onclick="@(() => ChangeAsync(TrackerStatus.InProgress))">Start</button>
+                        }
+                        @foreach (var value in Milestones.Where(value => value > Item.ProgressPercent))
+                        {
+                            <button type="button" disabled="@Unavailable" aria-label="@($"Set progress to {value}%")"
+                                    @onclick="@(() => ChangeAsync(TrackerStatus.InProgress, value))">@value%</button>
+                        }
+                        <button type="button" disabled="@Unavailable" @onclick="@(() => ChangeAsync(TrackerStatus.Blocked))">Mark blocked</button>
+                    }
+                </div>
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public TrainingItem Item { get; set; } = null!;
+    [Parameter, EditorRequired] public EventCallback OnChanged { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public bool ShowStart { get; set; } = true;
+    [Parameter] public bool Disabled { get; set; }
+
+    private static readonly int[] Milestones = [25, 50, 75];
+    private bool expanded;
+    private bool saving;
+    private bool Unavailable => Disabled || saving || TrackerService.HasRecentTransientReadFailure;
+
+    private async Task ChangeAsync(TrackerStatus status, int? percent = null)
+    {
+        if (Unavailable) return;
+        var card = Item;
+        saving = true;
+        try
+        {
+            var changed = await TrackerService.UpdateTrainingProgressAsync(card, status, percent);
+            expanded = false;
+            if (changed)
+            {
+                var result = status switch
+                {
+                    TrackerStatus.Completed => "Completed",
+                    TrackerStatus.Blocked => "Blocked",
+                    _ when percent.HasValue => $"Progress saved at {percent}%",
+                    _ when card.Status == TrackerStatus.Blocked => "Resumed",
+                    _ => "Started"
+                };
+                Snackbar.Add($"{result}: {card.Title}", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add("This step changed or is no longer available. Check the refreshed plan before trying again.", Severity.Info);
+            }
+            await OnChanged.InvokeAsync();
+        }
+        catch (TrackerStorageUnavailableException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}
