@@ -20,8 +20,7 @@
         </button>
         <AuthorizeView Policy="@PinSessionService.Policy">
             <Authorized>
-                <form id="portal-lock-form" method="post" action="/auth/pin/logout" data-enhance="false"
-                      onsubmit="window.Blazor?.disconnect?.()" class="portal-lock-bar">
+                <form id="portal-lock-form" method="post" action="/auth/pin/logout" data-enhance="false" class="portal-lock-bar">
                     <AntiforgeryToken />
                     <button type="submit" aria-label="Lock portal" title="Lock portal">
                         <MudIcon Icon="@Icons.Material.Outlined.Lock" Size="Size.Small" />
