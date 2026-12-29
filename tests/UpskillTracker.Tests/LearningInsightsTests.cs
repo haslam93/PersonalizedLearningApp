@@ -188,6 +188,42 @@ public class LearningInsightsTests
     }
 
     [Fact]
+    public void Reviews_use_the_local_seven_day_boundary_and_keep_missed_deadlines_ahead_of_active_work()
+    {
+        var today = Now.Date;
+        var first = Item(1, status: TrackerStatus.NotStarted);
+        first.Lane = LearningLane.RapidRamp;
+        first.TargetDate = today.AddDays(-1);
+        var active = Item(2);
+        active.Lane = LearningLane.RapidRamp;
+        active.TargetDate = today.AddDays(7);
+        var late = Item(3);
+        late.TargetDate = today.AddDays(-30);
+
+        Assert.True(TrainingPlanPrioritizer.IsUrgentReview(active, today));
+        Assert.False(TrainingPlanPrioritizer.IsUrgentReview(active, today.AddDays(-1)));
+        Assert.Equal([1, 2, 3], TrainingPlanPrioritizer.OrderForFocus([active, late, first], today).Select(item => item.Id));
+
+        first.ProjectDriven = true;
+        Assert.True(TrainingPlanPrioritizer.IsUrgentRamp(first, today));
+        Assert.False(TrainingPlanPrioritizer.IsUrgentReview(first, today));
+        active.Status = TrackerStatus.Blocked;
+        Assert.False(TrainingPlanPrioritizer.IsUrgentReview(active, today));
+        active.Status = TrackerStatus.Completed;
+        Assert.False(TrainingPlanPrioritizer.IsUrgentReview(active, today));
+    }
+
+    [Fact]
+    public void A_session_brief_stops_at_prerequisites_without_exposing_other_notes()
+    {
+        var brief = LearningInsightsBuilder.ReadBrief(
+            "First 15 minutes: Read the notice.\nDone when: Two cases are compared. Prerequisites: none.\nLink: https://example.com/");
+        Assert.Equal(("Read the notice.", "Two cases are compared."), brief);
+        Assert.Null(LearningInsightsBuilder.ReadBrief("Personal notes. Done when: later."));
+        Assert.Null(LearningInsightsBuilder.ReadBrief("First 15 minutes: read. Done when: incomplete draft"));
+    }
+
+    [Fact]
     public void CompletingAPendingSaveCannotEraseAnotherTopicsDraft()
     {
         var session = new LearningStudioSession { SelectedReviewId = 1, IsSaving = true };

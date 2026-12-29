@@ -15,11 +15,11 @@ public static class CertificationCatalog
             Description = "Build Azure AI applications and agentic solutions with Microsoft Foundry, generative AI, vision, language, and information extraction services.",
             CredentialUrl = "https://learn.microsoft.com/en-us/credentials/certifications/azure-ai-apps-and-agents-developer-associate/",
             StudyGuideUrl = "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/ai-103",
-            RecommendedTargetDate = new DateTime(2026, 10, 16),
+            RecommendedTargetDate = new DateTime(2027, 6, 18),
             EstimatedHours = 30,
             Priority = 5,
             IsRecommended = true,
-            PreparationNotes = "Resume after the urgent Fabric sprint. Complete the AI-103 study guide, hands-on Foundry practice, and exam readiness review before scheduling."
+            PreparationNotes = "Use the Foundry capstone to identify gaps against the AI-103 study guide. Rehearse those tasks before scheduling the exam."
         },
         new()
         {
@@ -30,7 +30,7 @@ public static class CertificationCatalog
             Description = "Develop and operate cloud-native AI back ends using containers, Azure data services, messaging, security, monitoring, and troubleshooting.",
             CredentialUrl = "https://learn.microsoft.com/en-us/credentials/certifications/azure-ai-cloud-developer-associate/",
             StudyGuideUrl = "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/ai-200",
-            RecommendedTargetDate = new DateTime(2026, 9, 20),
+            RecommendedTargetDate = new DateTime(2027, 9, 17),
             EstimatedHours = 35,
             Priority = 4,
             IsRecommended = true,
@@ -45,11 +45,11 @@ public static class CertificationCatalog
             Description = "Prepare, model, analyze, and secure enterprise data with Microsoft Fabric lakehouses, warehouses, semantic models, SQL, DAX, and Power BI.",
             CredentialUrl = "https://learn.microsoft.com/en-us/credentials/certifications/fabric-analytics-engineer-associate/",
             StudyGuideUrl = "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/dp-600",
-            RecommendedTargetDate = new DateTime(2026, 12, 18),
+            RecommendedTargetDate = new DateTime(2027, 8, 13),
             EstimatedHours = 35,
             Priority = 4,
             IsRecommended = true,
-            PreparationNotes = "Use the pre-India Fabric capstone and October gap assessment as the practical foundation, then close objective-level gaps from the current study guide."
+            PreparationNotes = "Use the NYC Taxi capstone and practice assessment to identify gaps in data preparation, solution maintenance and semantic models."
         },
         new()
         {
@@ -60,7 +60,7 @@ public static class CertificationCatalog
             Description = "Design and implement Microsoft Fabric data engineering solutions with lakehouses, warehouses, pipelines, SQL, PySpark, and KQL.",
             CredentialUrl = "https://learn.microsoft.com/en-us/credentials/certifications/fabric-data-engineer-associate/",
             StudyGuideUrl = "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/dp-700",
-            RecommendedTargetDate = new DateTime(2026, 12, 20),
+            RecommendedTargetDate = new DateTime(2027, 10, 29),
             EstimatedHours = 40,
             Priority = 3,
             PreparationNotes = "Review the latest study guide after the July 2026 skills refresh."
@@ -74,7 +74,7 @@ public static class CertificationCatalog
             Description = "Implement Azure Databricks data engineering solutions with Delta Lake, Unity Catalog, SQL, Python, optimized pipelines, governance, and Azure integrations.",
             CredentialUrl = "https://learn.microsoft.com/en-us/credentials/certifications/implementing-data-engineering-solutions-using-azure-databricks/",
             StudyGuideUrl = "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/dp-750",
-            RecommendedTargetDate = new DateTime(2027, 1, 31),
+            RecommendedTargetDate = new DateTime(2027, 9, 24),
             EstimatedHours = 40,
             Priority = 3,
             PreparationNotes = "Import after completing the Azure Databricks fundamentals, notebook, and data engineering learning path."
@@ -87,7 +87,7 @@ public static class CertificationCatalog
             Title = "Databricks Certified Data Engineer Associate",
             Description = "Validate vendor-neutral Databricks data engineering skills across the lakehouse platform, pipelines, governance, and production workflows.",
             CredentialUrl = "https://www.databricks.com/learn/certification/data-engineer-associate",
-            RecommendedTargetDate = new DateTime(2027, 2, 28),
+            RecommendedTargetDate = new DateTime(2027, 11, 26),
             EstimatedHours = 35,
             Priority = 2,
             PreparationNotes = "Consider after DP-750 if a multi-cloud Databricks credential is useful."
@@ -100,10 +100,10 @@ public static class CertificationCatalog
             Title = "GitHub Foundations",
             Description = "Validate Git, repositories, collaboration, project management, and core GitHub product knowledge.",
             CredentialUrl = "https://learn.microsoft.com/en-us/credentials/certifications/github-foundations/",
-            RecommendedTargetDate = new DateTime(2026, 9, 15),
+            RecommendedTargetDate = new DateTime(2027, 3, 26),
             EstimatedHours = 10,
             Priority = 3,
-            PreparationNotes = "A short confidence-building certification that can fit between the two Azure AI credentials."
+            PreparationNotes = "Optional foundation for GitHub Actions and administration. Check the study guide for overlap with your existing GitHub experience."
         },
         new()
         {
@@ -127,7 +127,7 @@ public static class CertificationCatalog
             Title = "GitHub Copilot Certification",
             Description = "Validate responsible AI, Copilot features, prompt engineering, privacy, testing, and effective AI-assisted development workflows.",
             CredentialUrl = "https://learn.microsoft.com/en-us/credentials/certifications/github-copilot/",
-            RecommendedTargetDate = new DateTime(2026, 9, 30),
+            RecommendedTargetDate = new DateTime(2027, 4, 30),
             EstimatedHours = 16,
             Priority = 4,
             IsRecommended = true,
@@ -141,7 +141,7 @@ public static class CertificationCatalog
             Title = "GitHub Actions Certification",
             Description = "Validate workflow automation, CI/CD design, reusable workflows, security, and deployment practices with GitHub Actions.",
             CredentialUrl = "https://learn.microsoft.com/en-us/credentials/certifications/github-actions/",
-            RecommendedTargetDate = new DateTime(2026, 11, 15),
+            RecommendedTargetDate = new DateTime(2027, 7, 16),
             EstimatedHours = 20,
             Priority = 3,
             PreparationNotes = "Use this application's CI, deployment, and cost-control workflows as study examples."
@@ -154,7 +154,7 @@ public static class CertificationCatalog
             Title = "GitHub Advanced Security Certification",
             Description = "Validate code scanning, secret scanning, Dependabot, CodeQL, and software supply-chain security practices.",
             CredentialUrl = "https://learn.microsoft.com/en-us/credentials/certifications/github-advanced-security/",
-            RecommendedTargetDate = new DateTime(2027, 1, 15),
+            RecommendedTargetDate = new DateTime(2027, 10, 8),
             EstimatedHours = 25,
             Priority = 2,
             PreparationNotes = "Best after GitHub Foundations or Actions unless security work becomes project-driven."
@@ -167,7 +167,7 @@ public static class CertificationCatalog
             Title = "GitHub Administration Certification",
             Description = "Validate organization, repository, access, governance, and enterprise administration skills for GitHub.",
             CredentialUrl = "https://learn.microsoft.com/en-us/credentials/certifications/github-administration/",
-            RecommendedTargetDate = new DateTime(2027, 2, 15),
+            RecommendedTargetDate = new DateTime(2027, 12, 10),
             EstimatedHours = 25,
             Priority = 2,
             PreparationNotes = "Keep optional unless GitHub platform administration becomes part of current work."

@@ -1,4 +1,5 @@
 ﻿@inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Authorization
 @inject UpskillTracker.Services.DatabaseAvailabilityState DatabaseAvailabilityState
 
 <MudPopoverProvider />
@@ -8,18 +9,26 @@
 
 <MudLayout>
     <MudAppBar Elevation="0" Class="tracker-appbar">
-        <MudAvatar Color="Color.Primary" Class="tracker-app-icon">
-            <MudIcon Icon="@Icons.Material.Filled.School" />
-        </MudAvatar>
-        <MudStack Spacing="0" Class="ml-2">
-            <MudText Typo="Typo.h6">Hammad's Learning Portal</MudText>
-            <MudText Typo="Typo.caption" Class="mud-secondary-text">Focused learning workspace</MudText>
-        </MudStack>
+        <a class="portal-brand" href="/">
+            <img src="learning-mark.svg" width="36" height="34" alt="" />
+            <span>Hammad's Learning Portal</span>
+        </a>
         <MudSpacer />
         <button type="button" class="theme-toggle" onclick="window.upskillTracker.toggleTheme()" aria-label="Toggle light and dark theme">
             <span class="theme-dark-label"><MudIcon Icon="@Icons.Material.Outlined.DarkMode" Size="Size.Small" /><span class="theme-toggle-text">Dark mode</span></span>
             <span class="theme-light-label"><MudIcon Icon="@Icons.Material.Outlined.LightMode" Size="Size.Small" /><span class="theme-toggle-text">Light mode</span></span>
         </button>
+        <AuthorizeView Policy="@PinSessionService.Policy">
+            <Authorized>
+                <form id="portal-lock-form" method="post" action="/auth/pin/logout" data-enhance="false" class="portal-lock-bar">
+                    <AntiforgeryToken />
+                    <button type="submit" aria-label="Lock portal" title="Lock portal">
+                        <MudIcon Icon="@Icons.Material.Outlined.Lock" Size="Size.Small" />
+                        <span>Lock portal</span>
+                    </button>
+                </form>
+            </Authorized>
+        </AuthorizeView>
     </MudAppBar>
 
     <MudMainContent>

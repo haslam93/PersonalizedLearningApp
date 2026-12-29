@@ -44,7 +44,7 @@ async function noHorizontalOverflow(page) {
 }
 
 async function dashboard(page) {
-    await page.getByRole("heading", { name: "Make your next session count." }).waitFor();
+    await page.getByRole("heading", { name: "Your learning week" }).waitFor();
     await page.locator(".topic-row").first().waitFor();
 }
 
@@ -106,6 +106,7 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
             await page.reload();
             await page.locator("input[type=password]").waitFor();
             assert.equal(await page.locator("#studio-title").count(), 0);
+            await page.screenshot({ path: path.join(artifacts, "pin-desktop.png") });
         });
 
         await page.locator("input[type=password]").fill(pin);
@@ -124,6 +125,44 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
             const track = await page.locator(".topic-track").first().boundingBox();
             assert.ok(track.width >= row.width * 0.9, "Topic progress should use the available card width.");
             await page.screenshot({ path: path.join(artifacts, "dashboard-desktop.png") });
+        });
+
+        await t.test("the agenda previews a session without starting it and links to the filtered plan", async () => {
+            const agenda = page.locator("#study-agenda");
+            const titles = await agenda.locator(".agenda-topic strong").allTextContents();
+            assert.ok(titles.length > 1);
+            await agenda.locator("button").nth(1).press("Enter");
+            await page.locator("#focus-title").filter({ hasText: titles[1] }).waitFor();
+            assert.match(await page.locator(".focus-context").innerText(), /0% recorded progress/);
+            assert.equal(await page.locator(".focus-session [role=status]").count(), 0);
+            const urgent = (await page.locator("#agenda-title").innerText()).includes("Urgent reviews");
+            if (urgent) {
+                await page.locator(".action-brief").getByText("First 15 minutes").waitFor();
+                assert.match(await page.locator(".session-resources a").first().getAttribute("href"), /^https:\/\//);
+            }
+            await agenda.getByRole("link").click();
+            await page.waitForURL(/view=plan/);
+            assert.equal(new URL(page.url()).searchParams.get("focus"), urgent ? "urgent" : null);
+            await page.reload();
+            const cards = page.locator(".planner-item-card");
+            await cards.first().waitFor();
+            if (urgent) {
+                const results = await cards.allTextContents();
+                assert.ok(results.every(text => text.includes("Urgent review")));
+                assert.ok(titles.every(title => results.some(text => text.includes(title))));
+                assert.ok(results.every(text => text.includes("Not started")));
+                const search = await page.getByLabel("Search training items", { exact: true }).boundingBox();
+                assert.ok(search.width > 120, "The search field must not be squeezed by the filters.");
+            }
+            await page.screenshot({ path: path.join(artifacts, "plan-desktop.png") });
+            await page.getByRole("tab", { name: "Timeline", exact: true }).click();
+            await page.locator("time.milestone-date").first().waitFor();
+            assert.equal(new URL(page.url()).searchParams.get("focus"), null);
+            const count = await page.locator("time.milestone-date").count();
+            await page.getByLabel("Include optional work").check();
+            await page.waitForFunction(before => document.querySelectorAll("time.milestone-date").length > before, count);
+            await page.getByRole("tab", { name: "Dashboard", exact: true }).click();
+            await dashboard(page);
         });
 
         await t.test("topic map opens an exact plan filter and browser back works", async () => {
@@ -323,7 +362,8 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
             }
             await page.goto(`${url}/?clawpilotTheme=light`);
             await dashboard(page);
-            await page.screenshot({ path: path.join(artifacts, "dashboard-mobile.png"), fullPage: true });
+            await page.screenshot({ path: path.join(artifacts, "dashboard-mobile.png") });
+            await page.locator("#study-agenda").screenshot({ path: path.join(artifacts, "agenda-mobile.png") });
         });
 
         await t.test("locking the portal rejects subsequent writes and reloads", async () => {
@@ -339,7 +379,7 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
             await page.goto(`${url}/auth/pin?clawpilotTheme=dark`);
             await page.locator("input[type=password]").waitFor();
             assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-            assert.equal(await page.locator("input[type=password]").evaluate(input => getComputedStyle(input).backgroundColor), "rgb(52, 50, 49)");
+            assert.equal(await page.locator("input[type=password]").evaluate(input => getComputedStyle(input).backgroundColor), "rgb(28, 44, 64)");
             await page.screenshot({ path: path.join(artifacts, "pin-mobile-dark.png"), fullPage: true });
         });
 

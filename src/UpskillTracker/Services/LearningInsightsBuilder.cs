@@ -8,6 +8,24 @@ public static class LearningInsightsBuilder
     public const int MaxAnswerLength = 2800;
     public const int MaxNextStepLength = 600;
 
+    public static (string FirstStep, string DoneWhen)? ReadBrief(string notes)
+    {
+        const string first = "First 15 minutes:";
+        const string done = "Done when:";
+        const string prerequisites = "Prerequisites:";
+        var text = notes.TrimStart();
+        if (!text.StartsWith(first, StringComparison.OrdinalIgnoreCase)) return null;
+
+        var split = text.IndexOf(done, first.Length, StringComparison.OrdinalIgnoreCase);
+        if (split < 0) return null;
+        var end = text.IndexOf(prerequisites, split + done.Length, StringComparison.OrdinalIgnoreCase);
+        if (end < 0) return null;
+
+        var firstStep = text[first.Length..split].Trim();
+        var doneWhen = text[(split + done.Length)..end].Trim();
+        return firstStep.Length > 0 && doneWhen.Length > 0 ? (firstStep, doneWhen) : null;
+    }
+
     public static IReadOnlyList<TopicProgress> BuildTopics(IEnumerable<TrainingItem> items)
         => items
             .GroupBy(item => item.Domain.Trim(), StringComparer.OrdinalIgnoreCase)

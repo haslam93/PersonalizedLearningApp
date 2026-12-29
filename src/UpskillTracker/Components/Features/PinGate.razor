@@ -9,12 +9,6 @@ else
 {
     <AuthorizeView Policy="@PinSessionService.Policy">
         <Authorized>
-            <form id="portal-lock-form" method="post" action="/auth/pin/logout" data-enhance="false" class="portal-lock-bar">
-                <AntiforgeryToken />
-                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Lock">
-                    Lock portal
-                </MudButton>
-            </form>
             @if (_circuitReady)
             {
                 @ChildContent
@@ -24,7 +18,7 @@ else
                 <div class="pin-gate-shell">
                     <MudPaper Class="pin-card pin-card-loading" Elevation="0">
                         <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
-                        <MudText Typo="Typo.body1">Preparing your training hub...</MudText>
+                        <MudText Typo="Typo.body1" role="status">Preparing your training hub&hellip;</MudText>
                     </MudPaper>
                 </div>
             }
@@ -62,19 +56,15 @@ else
             _ => null
         };
 
-    private RenderFragment LoginForm => @<main class="pin-gate-shell">
-        <MudPaper Class="pin-card" Elevation="0">
-            <MudStack Spacing="3">
-                <MudChip T="string" Color="Color.Primary" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Lock">
-                    PIN protected
-                </MudChip>
-                <MudStack Spacing="1">
-                    <MudText Typo="Typo.h4">Enter your access PIN</MudText>
-                    <MudText Typo="Typo.body1" Class="mud-secondary-text">
-                        Use your personal PIN to open the tracker. Access expires after eight hours
-                        or when you lock the portal.
-                    </MudText>
-                </MudStack>
+    private RenderFragment LoginForm => @<main class="pin-gate-shell" id="learning-content" tabindex="-1">
+        <MudPaper Class="pin-card portal-entry" Elevation="0">
+            <div class="entry-cover">
+                <span>Hammad's<br />Learning Portal</span>
+                <img src="open-pages.svg" width="360" height="255" alt="" />
+            </div>
+            <div class="entry-form">
+                <h1>Enter your access PIN</h1>
+                <p>Unlock your plan, resources and notes for the next eight hours.</p>
                 @if (ErrorMessage is { } message)
                 {
                     <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" role="alert">
@@ -84,7 +74,7 @@ else
                 <form method="post" action="/auth/pin/login" data-enhance="false">
                     <AntiforgeryToken />
                     <input type="hidden" name="returnUrl" value="@LocalReturnUrl.Normalize(ReturnUrl)" />
-                    <MudStack Spacing="3">
+                    <MudStack Spacing="2">
                         <label for="access-pin">6-digit PIN</label>
                         <input id="access-pin"
                                name="pin"
@@ -92,6 +82,7 @@ else
                                class="form-control"
                                inputmode="numeric"
                                pattern="[0-9]{6}"
+                               spellcheck="false"
                                minlength="6"
                                maxlength="6"
                                autocomplete="off"
@@ -103,14 +94,12 @@ else
                                    Size="Size.Large"
                                    FullWidth="true"
                                    Disabled="@(!PinSessions.IsConfigured)">
-                            Unlock hub
+                            Unlock portal
                         </MudButton>
                     </MudStack>
                 </form>
-                <MudText Typo="Typo.caption" Class="mud-secondary-text">
-                    Your PIN is checked on the server and is never stored in your browser.
-                </MudText>
-            </MudStack>
+                <small><MudIcon Icon="@Icons.Material.Outlined.Lock" Size="Size.Small" /> You can lock the portal at any time.</small>
+            </div>
         </MudPaper>
     </main>;
 }

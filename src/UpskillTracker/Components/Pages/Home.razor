@@ -13,7 +13,7 @@
 	</MudAlert>
 }
 
-<MudTabs ActivePanelIndex="@activeTabIndex" ActivePanelIndexChanged="SelectTabAsync" MinimumTabWidth="100px" Elevation="0" Rounded="true" PanelClass="pt-6" Class="tracker-tabs">
+<MudTabs ActivePanelIndex="@activeTabIndex" ActivePanelIndexChanged="SelectTabAsync" MinimumTabWidth="90px" Elevation="0" PanelClass="pt-5" Class="tracker-tabs">
 	<MudTabPanel Text="Dashboard" Icon="@Icons.Material.Filled.Dashboard">
 		<DashboardView LearningSession="@learningSession" OnOpenPlan="NavigateToPlanAsync" OnOpenHistory="NavigateToHistoryAsync" OnOpenHistoryDate="NavigateToHistoryDateAsync" />
 	</MudTabPanel>
@@ -21,7 +21,7 @@
 		<ProductLearningView OnChooseLearning="ChooseLearningAsync" />
 	</MudTabPanel>
 	<MudTabPanel Text="Plan" Icon="@Icons.Material.Filled.Checklist">
-		<TrainingPlannerView NavigationRequest="@planNavigationRequest" NavigationRequestId="@planNavigationToken" />
+		<TrainingPlannerView NavigationRequest="@planNavigationRequest" NavigationRequestId="@planNavigationToken" OnFocusChanged="SyncPlanFocus" />
 	</MudTabPanel>
 	<MudTabPanel Text="Certifications" Icon="@Icons.Material.Filled.WorkspacePremium">
 		<CertificationsView />
@@ -53,8 +53,12 @@
 	[SupplyParameterFromQuery(Name = "view")]
 	public string? RequestedView { get; set; }
 
+	[SupplyParameterFromQuery(Name = "focus")]
+	public string? RequestedFocus { get; set; }
+
 	private static readonly string[] TabKeys = ["dashboard", "products", "plan", "certifications", "timeline", "history", "tools", "resources", "videos", "notes", "copilot"];
 	private string? appliedView;
+	private bool urgentOnly;
 	private readonly UpskillTracker.Models.LearningStudioSession learningSession = new();
 	private int activeTabIndex;
 	private int planNavigationToken;
@@ -65,6 +69,13 @@
 	protected override void OnParametersSet()
 	{
 		var view = RequestedView?.ToLowerInvariant() ?? "dashboard";
+		var urgent = view == "plan" && RequestedFocus == "urgent";
+		if (urgentOnly != urgent)
+		{
+			urgentOnly = urgent;
+			planNavigationRequest = new(urgent ? "Urgent reviews" : "Do next");
+			planNavigationToken++;
+		}
 		if (appliedView != view)
 		{
 			appliedView = view;
@@ -75,9 +86,24 @@
 	private Task SelectTabAsync(int index)
 	{
 		activeTabIndex = Math.Clamp(index, 0, TabKeys.Length - 1);
-		var uri = Navigation.GetUriWithQueryParameter("view", activeTabIndex == 0 ? null : TabKeys[activeTabIndex]);
+		var uri = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+		{
+			["view"] = activeTabIndex == 0 ? null : TabKeys[activeTabIndex],
+			["focus"] = null
+		});
 		Navigation.NavigateTo(uri);
 		return Task.CompletedTask;
+	}
+
+	private void SyncPlanFocus(string filter)
+	{
+		var urgent = filter == "Urgent reviews";
+		if (urgentOnly == urgent) return;
+
+		// The planner already applied this filter; don't reset its other inputs on the URL update.
+		urgentOnly = urgent;
+		planNavigationRequest = new(filter);
+		Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("focus", urgent ? "urgent" : null), replace: true);
 	}
 
 	private Task NavigateToPlanAsync(UpskillTracker.Models.PlanNavigationRequest request)
