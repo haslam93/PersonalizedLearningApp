@@ -367,6 +367,21 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
             await page.locator("#study-agenda").screenshot({ path: path.join(artifacts, "agenda-mobile.png") });
         });
 
+        await t.test("mobile rotation during a slow lock keeps the circuit alive until unload", async () => {
+            await page.route(`${url}/auth/pin/logout`, async route => {
+                await Promise.all([
+                    page.setViewportSize({ width: 844, height: 390 }),
+                    new Promise(resolve => setTimeout(resolve, 350)).then(() => route.continue())
+                ]);
+            }, { times: 1 });
+            await page.getByRole("button", { name: "Lock portal", exact: true }).click();
+            await page.locator("input[type=password]").waitFor();
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.locator("input[type=password]").fill(pin);
+            await page.getByRole("button", { name: /Unlock/ }).click();
+            await dashboard(page);
+        });
+
         await t.test("locking the portal rejects subsequent writes and reloads", async () => {
             await page.getByRole("button", { name: "Lock portal", exact: true }).click();
             await page.locator("input[type=password]").waitFor();
