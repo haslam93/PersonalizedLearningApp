@@ -79,82 +79,22 @@ else if (snapshot is not null)
         </MudGrid>
     </MudPaper>
 
+    <section class="studio-card milestones mb-4" aria-labelledby="milestones-title">
+        <div class="studio-card-topline">
+            <h3 id="milestones-title">Beyond this week</h3>
+            <a class="studio-text-link" href="?view=timeline">Full timeline &rarr;</a>
+        </div>
+        @foreach (var item in snapshot.TrainingItems.Where(item => TrainingPlanPrioritizer.IsActionable(item) &&
+            !TrainingPlanPrioritizer.IsNiceToHave(item) && item.TargetDate.Date > BrowserTimeZone.Today.AddDays(7)).Take(4))
+        {
+            <button type="button" @onclick="@(() => OpenPlanItemAsync(item.Id))">
+                <span class="milestone-date">@item.TargetDate.ToString("MMM d")</span>
+                <span>@item.Title</span>
+                <span>@LearningInsightsBuilder.RemainingHours(item).ToString("0.#") h</span>
+            </button>
+        }
+    </section>
     <MudGrid Class="dashboard-content-grid">
-        <MudItem xs="12" md="6">
-            <MudPaper Class="surface-card mb-4 dashboard-panel-card dashboard-accent-indigo" Elevation="0">
-                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-3">
-                    <div>
-                        <MudText Typo="Typo.h6">Do next</MudText>
-                        <MudText Typo="Typo.caption" Class="dashboard-muted-text">Ranked by overdue status, due date, active work, and commitment level.</MudText>
-                    </div>
-                    <MudChip T="string" Variant="Variant.Outlined" Color="Color.Primary">Top @snapshot.FocusItems.Count</MudChip>
-                </MudStack>
-                <MudList T="string" Class="dashboard-focus-list">
-                    @foreach (var item in snapshot.FocusItems)
-                    {
-                        <MudListItem T="string" Class="focus-item">
-                            <MudStack Row="true" Wrap="Wrap.Wrap" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start" Class="w-100">
-                                <div class="flex-1">
-                                    <MudText Typo="Typo.subtitle2">@item.Title</MudText>
-                                    <MudText Typo="Typo.body2" Class="mud-secondary-text">@item.Domain • @item.TargetDate.ToString("MMM d")</MudText>
-                                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-2">
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@GetAttentionColor(item)">
-                                            @TrainingPlanPrioritizer.GetAttentionLabel(item, DateTime.UtcNow.Date)
-                                        </MudChip>
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@GetCommitmentColor(item)">
-                                            @TrainingPlanPrioritizer.GetCommitmentLabel(item)
-                                        </MudChip>
-                                    </MudStack>
-                                    <MudProgressLinear Class="mt-2" Value="@item.ProgressPercent" Rounded="true" Color="@GetAttentionColor(item)" />
-                                    @{ var suggestedResources = GetSuggestedResources(item); }
-                                    @if (suggestedResources.Count > 0)
-                                    {
-                                        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-2">
-                                            @foreach (var resource in suggestedResources)
-                                            {
-                                                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="@(() => OpenResourceAsync(resource))" EndIcon="@Icons.Material.Filled.OpenInNew">
-                                                    @resource.Title
-                                                </MudButton>
-                                            }
-                                        </MudStack>
-                                    }
-                                    @if (item.Status == UpskillTracker.Models.TrackerStatus.NotStarted)
-                                    {
-                                        <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="@(() => StartItemAsync(item))">
-                                            Start now
-                                        </MudButton>
-                                    }
-                                    <MudButton Class="mt-2" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.OpenInNew" OnClick="@(() => OpenPlanItemAsync(item.Id))">
-                                        Open in plan
-                                    </MudButton>
-                                </div>
-                                <MudChip T="string" Variant="Variant.Filled" Color="@GetStatusColor(item.Status)">@item.Status</MudChip>
-                            </MudStack>
-                        </MudListItem>
-                    }
-                </MudList>
-            </MudPaper>
-        </MudItem>
-        <MudItem xs="12" md="6">
-            <MudPaper Class="surface-card mb-4 dashboard-panel-card dashboard-accent-cyan" Elevation="0">
-                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-3">
-                    <MudText Typo="Typo.h6">Upcoming timeline</MudText>
-                    <MudText Typo="Typo.caption" Class="dashboard-muted-text">Next 6 items</MudText>
-                </MudStack>
-                @foreach (var item in snapshot.UpcomingItems)
-                {
-                    <MudPaper Class="timeline-entry mb-3" Elevation="0">
-                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-                            <div>
-                                <MudText Typo="Typo.subtitle2">@item.Title</MudText>
-                                <MudText Typo="Typo.body2" Class="mud-secondary-text">@item.TargetDate.ToString("MMM d, yyyy") • @item.Type • @item.Domain</MudText>
-                            </div>
-                            <MudChip T="string" Variant="Variant.Filled" Color="@GetStatusColor(item.Status)">@item.Status</MudChip>
-                        </MudStack>
-                    </MudPaper>
-                }
-            </MudPaper>
-        </MudItem>
         <MudItem xs="12" md="7">
             <MudPaper Class="surface-card mb-4 dashboard-panel-card dashboard-accent-violet" Elevation="0">
                 <MudText Typo="Typo.h6" Class="mb-3">Pinned resources</MudText>
@@ -432,8 +372,9 @@ else if (snapshot is not null)
     protected override async Task OnInitializedAsync()
     {
         LearningSession.RefreshRequested += HandleSessionRefreshAsync;
-        var snapshotTask = TrackerService.GetDashboardSnapshotAsync();
-        var resourcesTask = TrackerService.GetResourcesAsync();
+        await BrowserTimeZone.InitializeAsync();
+        var snapshotTask = LoadSnapshotAsync();
+        var resourcesTask = TrackerService.GetResourcesAsync(includeNotebookLinks: false);
         var historyTask = TrackerService.GetLearningHistoryAsync();
         var notesTask = TrackerService.GetNotesAsync();
         var announcementsTask = LoadAnnouncementsAsync();
@@ -448,9 +389,12 @@ else if (snapshot is not null)
         await announcementsTask;
     }
 
+    private Task<DashboardSnapshot> LoadSnapshotAsync()
+        => TrackerService.GetDashboardSnapshotAsync(includeNotebookLinks: false, localDay: BrowserTimeZone.Today);
+
     private async Task ReloadLearningAsync()
     {
-        snapshot = await TrackerService.GetDashboardSnapshotAsync();
+        snapshot = await LoadSnapshotAsync();
         learningHistory = await TrackerService.GetLearningHistoryAsync();
         notes = await TrackerService.GetNotesAsync();
     }
@@ -464,17 +408,6 @@ else if (snapshot is not null)
 
     public void Dispose()
         => LearningSession.RefreshRequested -= HandleSessionRefreshAsync;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender)
-        {
-            return;
-        }
-
-        await BrowserTimeZone.InitializeAsync();
-        StateHasChanged();
-    }
 
     private IReadOnlyList<UpskillTracker.Models.AnnouncementItem> ActiveAnnouncements => announcements
         .Where(item => item.Stream == selectedAnnouncementStream)
@@ -508,9 +441,6 @@ else if (snapshot is not null)
         .ToList();
 
     private int RemainingAnnouncementCount => Math.Max(0, AnnouncementFeed.Count - VisibleAnnouncementFeed.Count);
-
-    private IReadOnlyList<UpskillTracker.Models.ResourceEntry> GetSuggestedResources(UpskillTracker.Models.TrainingItem item)
-        => TaskResourceMatcher.GetMatches(item, resources, 2);
 
     private async Task LoadAnnouncementsAsync(bool forceRefresh = false)
     {
@@ -574,7 +504,7 @@ else if (snapshot is not null)
         try
         {
             await TrackerService.UpdateVideoWatchStateAsync(id, UpskillTracker.Models.VideoWatchState.Seen);
-            snapshot = await TrackerService.GetDashboardSnapshotAsync();
+            snapshot = await LoadSnapshotAsync();
             learningHistory = await TrackerService.GetLearningHistoryAsync();
             Snackbar.Add("Video marked as seen.", Severity.Success);
         }
@@ -595,7 +525,7 @@ else if (snapshot is not null)
         try
         {
             await TrackerService.SaveAnnouncementAsResourceAsync(announcement);
-            resources = await TrackerService.GetResourcesAsync();
+            resources = await TrackerService.GetResourcesAsync(includeNotebookLinks: false);
             announcementStates = await TrackerService.GetAnnouncementStateLookupAsync(announcements);
             Snackbar.Add("Announcement saved to resources.", Severity.Success);
         }
@@ -726,7 +656,7 @@ else if (snapshot is not null)
         try
         {
             await TrackerService.MarkVideoOpenedAsync(id);
-            snapshot = await TrackerService.GetDashboardSnapshotAsync();
+            snapshot = await LoadSnapshotAsync();
             learningHistory = await TrackerService.GetLearningHistoryAsync();
         }
         catch (UpskillTracker.Services.TrackerStorageUnavailableException ex)
@@ -739,32 +669,6 @@ else if (snapshot is not null)
 
     private string FormatStateTimestamp(DateTime timestamp)
         => BrowserTimeZone.ToLocal(timestamp).ToString("MMM d, yyyy h:mm tt");
-
-    private static Color GetStatusColor(UpskillTracker.Models.TrackerStatus status) => status switch
-    {
-        UpskillTracker.Models.TrackerStatus.Completed => Color.Success,
-        UpskillTracker.Models.TrackerStatus.InProgress => Color.Info,
-        UpskillTracker.Models.TrackerStatus.Blocked => Color.Error,
-        _ => Color.Default
-    };
-
-    private static Color GetAttentionColor(UpskillTracker.Models.TrainingItem item)
-        => TrainingPlanPrioritizer.GetAttentionLevel(item, DateTime.UtcNow.Date) switch
-        {
-            UpskillTracker.Models.PlanAttentionLevel.Overdue => Color.Error,
-            UpskillTracker.Models.PlanAttentionLevel.DueSoon => Color.Warning,
-            UpskillTracker.Models.PlanAttentionLevel.InProgress => Color.Info,
-            UpskillTracker.Models.PlanAttentionLevel.NiceToHave => Color.Default,
-            UpskillTracker.Models.PlanAttentionLevel.Completed => Color.Success,
-            _ => Color.Primary
-        };
-
-    private static Color GetCommitmentColor(UpskillTracker.Models.TrainingItem item) => item.Lane switch
-    {
-        UpskillTracker.Models.LearningLane.RapidRamp => Color.Warning,
-        UpskillTracker.Models.LearningLane.Stretch when !item.ProjectDriven => Color.Default,
-        _ => Color.Primary
-    };
 
     private Task OpenPlanFilterAsync(string filter)
         => OnOpenPlan.InvokeAsync(new UpskillTracker.Models.PlanNavigationRequest(filter));
@@ -810,23 +714,6 @@ else if (snapshot is not null)
         UpskillTracker.Models.LearningActivityType.ToolUsed => Color.Info,
         _ => Color.Primary
     };
-
-    private async Task StartItemAsync(UpskillTracker.Models.TrainingItem item)
-    {
-        try
-        {
-            var updatedItem = await TrackerService.StartTrainingItemAsync(item.Id);
-            snapshot = await TrackerService.GetDashboardSnapshotAsync();
-            learningHistory = await TrackerService.GetLearningHistoryAsync();
-            Snackbar.Add(updatedItem.Status == TrackerStatus.InProgress
-                ? $"Started \"{updatedItem.Title}\". Progress stays unchanged until you record it."
-                : "This step is now blocked or complete. Review it in Plan.", Severity.Info);
-        }
-        catch (UpskillTracker.Services.TrackerStorageUnavailableException ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Warning);
-        }
-    }
 
     private static string Truncate(string value, int length)
     {

@@ -2,7 +2,7 @@
 title: Hammad's Learning Portal
 description: Personal learning and certification tracker with actionable planning, learning history, personal tools, GitHub Copilot chat, and Azure deployment automation
 author: Microsoft
-ms.date: 2026-10-19
+ms.date: 2026-12-28
 ms.topic: overview
 keywords:
   - learning portal
@@ -141,29 +141,47 @@ matching items or re-adding items deleted after the update.
 
 ### Feature overview
 
-* A focused learning dashboard with a ranked or explicitly chosen product step, one-click session start, matching references, and a visual Learn / Apply / Recall guide for 15, 30, or 60 minutes
+* A weekly dashboard with a selectable agenda, first steps, completion criteria, references, and a visual Learn / Apply / Recall guide for 15, 30, or 60 minutes
 * An interactive topic map with average recorded progress and completion counts; each topic opens its exact Plan filter
 * Active recall grounded in your own plan descriptions, notes, and evidence, with self-assessed 1-, 3-, or 7-day review intervals
 * Recall drafts that survive tab changes during the current visit, plus saved reflections in Notes and durable Learning History
 * A browser-local weekly activity chart that emphasizes consistency without streak pressure
 * Compact, actionable core-completion, schedule-risk, and due-soon metrics
 * Compact 12-week learning contribution calendar and recent-achievement preview on the Dashboard
-* A consistent warm light / charcoal dark theme, visible keyboard focus, reduced-motion support, and responsive learning cards
+* Microsoft-inspired light and dark themes, original book artwork, visible keyboard focus, reduced-motion support, and responsive learning views
 * Bookmarkable tabs through `?view=plan`, `?view=notes`, and the other workspace views, with browser back/forward support
 * Dual announcement streams with Microsoft updates and thought-leader or industry posts, paged for faster scanning with actions to open and save useful updates
-* Planner tab with a responsive card layout, a dedicated 10-business-day Fabric sprint, an announcement-event runway, focus filters, and direct task links suggested from the shared resource library
+* Planner with [urgent reviews](https://halearningapp.azurewebsites.net/?view=plan&focus=urgent), expandable Fabric steps and conference replays, focus filters, and direct links from the shared resource library
 * Certifications tab for tracking target dates, progress, status, preparation notes, and evidence, with a direct Mark complete action
 * Curated certification import catalog for Microsoft, GitHub, and Databricks credentials
-* Timeline tab grouped by month
+* Timeline with exact study dates, monthly remaining hours, and optional work available on demand
 * Learning History tab with an accessible one-year activity calendar, active-day and milestone metrics, day details, filters, and a month/year narrative
 * My Tools tab linking to the Azure Integration Hub, Microsoft Foundry Updates Portal, GitHub Enterprise Admin Hub, and GitHub Agentic Workflows Lab
 * Resources tab with editable sections and links that power task-level suggestions across the app
 * Notes tab with readable multi-line reflections, immediate search, and confirmation before deleting personal learning data
 * Copilot tab with GitHub OAuth sign-in, runtime model discovery, and tracker-grounded chat tools
 * Server-verified PIN login backed by a secure Azure app setting, expiring sessions, antiforgery protection, rate limiting, and cross-tab locking
-* Urgent Microsoft Fabric ramp targeting August 20 through September 2, 2026, using the public NYC Taxi dataset for an ingestion-to-insight OpenText-ready capstone
-* Post-trip Fabric expert track through DP-600, plus dated Microsoft Build, GitHub Universe, and Microsoft Ignite announcement reviews
-* GH-600 GitHub Certified: Agentic AI Developer recorded as completed and AI-103 rescheduled to follow the urgent Fabric work
+* AI application milestones from Python on January 8 through the first capstone on February 19, 2027, then ten weekly NYC Taxi Fabric steps from February 26 through April 30
+* Fabric hardening and architecture practice, plus separate study dates for 2026 Build, GitHub Universe, and Microsoft Ignite recordings
+* GH-600 recorded as completed, with study targets for AI-103 on June 18 and DP-600 on August 13, 2027
+
+### First week back
+
+The December catch-up adds 27 lessons from ten reviewed radar batches and six
+curated lessons. The first four hours cover the following changes. These are
+study dates, not the vendors' effective dates.
+
+| Study date | Review | Time |
+| --- | --- | ---: |
+| Dec 29, 2026 | Copilot code review billing before the Dec 30 change; plan the portal's .NET 10 upgrade | 60 min |
+| Dec 30 | Agent Framework Python package incident; App Service Node.js 26 patch | 90 min |
+| Dec 31 | Retired GitHub Copilot models and replacement choices | 30 min |
+| Jan 4, 2027 | Standalone and App Copilot retirement in Power BI on Jan 15 | 60 min |
+
+Choose an agenda row to preview it without changing progress. **Start** marks
+the item in progress; **Open in plan** lets you record progress or completion.
+The next targets include migrating a Foundry agent to the Fabric IQ tool and
+rehearsing the ontology migration ahead of the January 31 retirement.
 
 ## UI notes
 
@@ -178,8 +196,8 @@ The dashboard gives learning actions priority over reporting and backlog pressur
 * Review dates are calculated from the reflection's original creation date in the browser's time zone; editing an old note does not move the review date
 * Opening a video moves it to the watch queue, not to completed learning. Only an explicit "Mark as seen" records a watched-video event; existing history is not rewritten
 * `learning.css` adapts the existing MudBlazor views to the shared theme. `theme.js` supports system preference, a saved preference, and an explicit `?clawpilotTheme=light` or `dark` override
-* Ranked next actions put overdue and near-term core commitments ahead of optional backlog
-* Project-driven urgent ramps rank ahead of unrelated recovery work, and the Plan tab shows every Fabric sprint step, deadline, remaining hours, and next action without horizontal scrolling
+* Actionable non-project RapidRamp items due within seven days, including missed reviews, come first in deadline order. Once those are clear, the agenda shows the next ranked steps. Blocked and completed work stay out of recommendations.
+* Project-driven urgent ramps retain a separate 21-day window ahead of unrelated recovery work. The Plan tab shows every Fabric step, target, remaining hours, and next action.
 * Major event cards reserve review windows for Build, GitHub Universe, and Ignite so announcements become a limited set of labs and customer-ready updates
 * Core completion excludes nice-to-have work so optional topics do not hide whether committed work is on schedule
 * At-risk, due-soon, core, optional, and individual-item actions navigate directly to the matching Plan view
@@ -271,6 +289,14 @@ CI also runs startup and incremental learning-radar import checks against a
 disposable PostgreSQL 16 service, matching production's database provider.
 Radar `targetDate` values use the schema's `yyyy-MM-dd` format and are stored
 as UTC midnight without changing the intended calendar date.
+
+`return-schedule-2026-12-v1` applies the revised dates once to known unfinished
+seeds and missed radar entries with their import marker. The three unchanged
+architecture/capstone defaults shift to follow prerequisites and the optional
+January 1 code-review lab moves out of the four-hour review week. Custom work,
+later personal dates, blocked or completed items, progress, notes, evidence and
+learning history are preserved. Subsequent starts still import new radar titles
+without rewriting existing ones.
 
 To include PostgreSQL coverage locally, point the tests at a disposable server:
 

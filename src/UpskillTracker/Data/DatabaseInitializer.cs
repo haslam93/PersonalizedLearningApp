@@ -16,6 +16,7 @@ public static class DatabaseInitializer
     private const string LegacySqliteLearningHistoryImportMetadataKey = "legacy-sqlite-learning-history-import-v1";
     private const string PlanExpansionMetadataKey = "fabric-databricks-certifications-plan-v1";
     private const string LearningPlanRefreshMetadataKey = "fabric-opentext-events-priorities-v2";
+    private const string ReturnScheduleMetadataKey = "return-schedule-2026-12-v1";
     private const string KarpathyLearningPlanMetadataKey = "karpathy-llm-learning-plan-v1";
     private const string LearningHistoryBackfillMetadataKey = "learning-history-backfill-v1";
     private static readonly HashSet<string> SeedNoteTitles = new(StringComparer.OrdinalIgnoreCase)
@@ -55,9 +56,9 @@ public static class DatabaseInitializer
             }
 
             await EnsurePlanTrainingItemsAsync(db, PlanExpansionMetadataKey, GetPlanExpansionTrainingItems());
-            await ImportLearningRadarItemsAsync(db, environment, logger);
             await EnsureLearningPlanRefreshAsync(db);
             await EnsurePlanTrainingItemsAsync(db, KarpathyLearningPlanMetadataKey, GetKarpathyTrainingItems());
+            await ImportLearningRadarItemsAsync(db, environment, logger);
 
             await EnsureSeedResourcesAsync(db);
             await EnsureSeedVideoChannelsAsync(db);
@@ -180,11 +181,27 @@ public static class DatabaseInitializer
                 continue;
             }
 
-            ApplyPlanItemRefresh(existing, refresh.Item, now);
+            if (TrainingPlanPrioritizer.IsActionable(existing))
+            {
+                ApplyPlanItemRefresh(existing, refresh.Item, now);
+            }
         }
 
-        ApplyExistingPlanSchedule(items, now);
-        RescheduleLearningRadar(items, now);
+        var schedule = GetPlanSchedule();
+        foreach (var item in items.Where(TrainingPlanPrioritizer.IsActionable))
+        {
+            if (!schedule.TryGetValue(item.Title, out var update))
+            {
+                continue;
+            }
+
+            item.TargetDate = update.TargetDate;
+            item.Lane = update.Lane;
+            item.Priority = update.Priority;
+            item.ProjectDriven = update.ProjectDriven;
+            item.UpdatedUtc = now;
+        }
+
         EnsureGh600Completed(db, items, now);
 
         db.AppMetadataEntries.Add(new AppMetadataEntry
@@ -211,63 +228,96 @@ public static class DatabaseInitializer
         existing.UpdatedUtc = now;
     }
 
-    private static void ApplyExistingPlanSchedule(IEnumerable<TrainingItem> items, DateTime now)
-    {
-        var schedule = new Dictionary<string, PlanScheduleUpdate>(StringComparer.OrdinalIgnoreCase)
+    private static Dictionary<string, PlanScheduleUpdate> GetPlanSchedule()
+        => new(StringComparer.OrdinalIgnoreCase)
         {
-            ["Azure AI Apps and Agents Developer Associate"] = new(UtcDate(2026, 10, 16), LearningLane.Core, 4, true),
             ["Continue C# beginner series through arrays, lists, and beyond"] = new(UtcDate(2027, 1, 22), LearningLane.Stretch, 2, false),
-            ["Build Python muscle memory for AI app workflows"] = new(UtcDate(2026, 9, 18), LearningLane.Core, 4, true),
-            ["Rapid-ramp Microsoft Foundry and the 2.x SDK"] = new(UtcDate(2026, 9, 25), LearningLane.Core, 4, true),
-            ["Ground a RAG app with Azure AI Search"] = new(UtcDate(2026, 10, 9), LearningLane.Core, 4, false),
-            ["Adopt Microsoft Agent Framework patterns"] = new(UtcDate(2026, 10, 23), LearningLane.Core, 4, false),
-            ["Deep dive APIM, App Service, and Container Apps for AI apps"] = new(UtcDate(2026, 11, 6), LearningLane.Core, 4, false),
-            ["Cover Service Bus, Logic Apps, and Redis integration patterns"] = new(UtcDate(2026, 11, 27), LearningLane.Stretch, 3, false),
-            ["Run the Azure SRE Agent lab end to end"] = new(UtcDate(2026, 12, 11), LearningLane.Stretch, 3, false),
-            ["Productionize an AI app architecture"] = new(UtcDate(2027, 1, 15), LearningLane.Core, 4, false),
-            ["Capstone 1: Foundry + Azure AI Search + App Service"] = new(UtcDate(2027, 1, 29), LearningLane.Core, 5, true),
-            ["Capstone 2: Agentic integration app with APIM and Service Bus"] = new(UtcDate(2027, 2, 26), LearningLane.Stretch, 3, false),
+            ["Build Python muscle memory for AI app workflows"] = new(UtcDate(2027, 1, 8), LearningLane.Core, 4, true),
+            ["Rapid-ramp Microsoft Foundry and the 2.x SDK"] = new(UtcDate(2027, 1, 15), LearningLane.Core, 4, true),
+            ["Ground a RAG app with Azure AI Search"] = new(UtcDate(2027, 1, 22), LearningLane.Core, 4, false),
+            ["Adopt Microsoft Agent Framework patterns"] = new(UtcDate(2027, 1, 29), LearningLane.Core, 4, false),
+            ["Deep dive APIM, App Service, and Container Apps for AI apps"] = new(UtcDate(2027, 2, 5), LearningLane.Core, 4, false),
+            ["Cover Service Bus, Logic Apps, and Redis integration patterns"] = new(UtcDate(2027, 2, 10), LearningLane.Stretch, 3, false),
+            ["Run the Azure SRE Agent lab end to end"] = new(UtcDate(2027, 3, 10), LearningLane.Stretch, 3, false),
+            ["Productionize an AI app architecture"] = new(UtcDate(2027, 2, 12), LearningLane.Core, 4, false, UtcDate(2027, 1, 15)),
+            ["Capstone 1: Foundry + Azure AI Search + App Service"] = new(UtcDate(2027, 2, 19), LearningLane.Core, 5, true, UtcDate(2027, 1, 29)),
+            ["Capstone 2: Agentic integration app with APIM and Service Bus"] = new(UtcDate(2027, 3, 31), LearningLane.Stretch, 3, false, UtcDate(2027, 2, 26)),
             ["Explore Azure Databricks fundamentals"] = new(UtcDate(2027, 2, 5), LearningLane.Stretch, 2, false),
             ["Run a first Azure Databricks notebook"] = new(UtcDate(2027, 2, 19), LearningLane.Stretch, 2, false),
             ["Complete the Azure Databricks data engineering path"] = new(UtcDate(2027, 3, 19), LearningLane.Stretch, 2, false),
             ["Build a Delta Lake ETL pipeline in Azure Databricks"] = new(UtcDate(2027, 4, 16), LearningLane.Stretch, 2, false)
         };
 
-        foreach (var item in items.Where(item => item.Status != TrackerStatus.Completed))
+    private static async Task EnsureReturnScheduleAsync(TrackerDbContext db, IReadOnlyList<LearningRadarItem> radar)
+    {
+        if (await db.AppMetadataEntries.AnyAsync(entry => entry.Key == ReturnScheduleMetadataKey))
         {
-            if (!schedule.TryGetValue(item.Title, out var update))
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var cutoff = UtcDate(2026, 12, 28);
+        var plan = GetPlanSchedule();
+        var milestones = GetFabricAndEventPlanRefreshes()
+            .ToDictionary(refresh => refresh.Item.Title, refresh => refresh.Item, StringComparer.OrdinalIgnoreCase);
+        var radarDates = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in radar.Where(entry => !string.IsNullOrWhiteSpace(entry.Title)))
+        {
+            radarDates.TryAdd(entry.Title!.Trim(), ParseDateOrDefault(entry.TargetDate, cutoff));
+        }
+
+        // Only move known, missed seeds. The old architecture and capstone defaults also
+        // need to follow their prerequisites, but a learner's later choice takes precedence.
+        await db.TrainingItems.LoadAsync();
+        foreach (var item in db.TrainingItems.Local.Where(TrainingPlanPrioritizer.IsActionable))
+        {
+            var date = item.TargetDate.Date;
+            if (plan.TryGetValue(item.Title, out var step) && (date <= cutoff || date == step.PreviousTarget))
+            {
+                item.TargetDate = step.TargetDate;
+            }
+            else if (date <= cutoff && milestones.TryGetValue(item.Title, out var milestone))
+            {
+                item.TargetDate = milestone.TargetDate;
+                if ((item.Lane == LearningLane.RapidRamp && item.ProjectDriven) ||
+                    (item.Lane == LearningLane.Core && !item.ProjectDriven && milestone.Type == TrainingItemType.Event))
+                {
+                    item.Lane = milestone.Lane;
+                }
+            }
+            else if (date <= cutoff && item.Type == TrainingItemType.Certification &&
+                CertificationCatalog.FindForGoal(item) is { } credential &&
+                credential.Title.Equals(item.Title, StringComparison.OrdinalIgnoreCase) &&
+                credential.RecommendedTargetDate > cutoff)
+            {
+                item.TargetDate = DateTime.SpecifyKind(credential.RecommendedTargetDate.Date, DateTimeKind.Utc);
+            }
+            else if (radarDates.TryGetValue(item.Title, out var target) && target > cutoff &&
+                item.Notes.Contains("Added by learning radar on ", StringComparison.OrdinalIgnoreCase) &&
+                (date <= cutoff || IsOriginalHolidayReview(item)))
+            {
+                item.TargetDate = target;
+            }
+            else
             {
                 continue;
             }
 
-            item.TargetDate = update.TargetDate;
-            item.Lane = update.Lane;
-            item.Priority = update.Priority;
-            item.ProjectDriven = update.ProjectDriven;
             item.UpdatedUtc = now;
         }
-    }
 
-    private static void RescheduleLearningRadar(IEnumerable<TrainingItem> items, DateTime now)
-    {
-        var radarItems = items
-            .Where(item => item.Status != TrackerStatus.Completed &&
-                item.Notes.Contains("Added by learning radar", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(item => item.TargetDate)
-            .ThenBy(item => item.Title)
-            .ToList();
-        var firstReviewDate = UtcDate(2026, 9, 18);
-
-        for (var index = 0; index < radarItems.Count; index++)
+        db.AppMetadataEntries.Add(new AppMetadataEntry
         {
-            var item = radarItems[index];
-            item.TargetDate = firstReviewDate.AddDays(index * 7);
-            item.Lane = LearningLane.Stretch;
-            item.Priority = index < 8 ? 3 : 2;
-            item.ProjectDriven = false;
-            item.UpdatedUtc = now;
-        }
+            Key = ReturnScheduleMetadataKey,
+            Value = $"Applied:{now:O}",
+            UpdatedUtc = now
+        });
     }
+
+    // Keep the first week to four hours without moving other future or personal dates.
+    private static bool IsOriginalHolidayReview(TrainingItem item)
+        => TrainingPlanPrioritizer.IsNiceToHave(item) && item.TargetDate.Date == UtcDate(2027, 1, 1) &&
+            item.Title.Equals("Explore Copilot Code Review with Agent Skills and MCP (GA)", StringComparison.OrdinalIgnoreCase);
 
     private static void EnsureGh600Completed(TrackerDbContext db, List<TrainingItem> items, DateTime now)
     {
@@ -316,25 +366,21 @@ public static class DatabaseInitializer
     {
         var dp600Goal = CertificationCatalog.FindByKey("dp-600")?.CreateTrainingItem()
             ?? throw new InvalidOperationException("The DP-600 certification catalog entry is required.");
-        dp600Goal.TargetDate = UtcDate(2026, 12, 18);
         dp600Goal.Priority = 4;
         dp600Goal.ProjectDriven = true;
-        dp600Goal.Notes = "Use the October gap assessment and the current DP-600 study guide to focus preparation on data preparation, solution maintenance, and semantic models.";
 
         return
         [
             CreateFabricSprintRefresh(
                 1,
-                UtcDate(2026, 8, 20),
                 "Fabric sprint 1: Map workloads and start the trial",
                 "Foundations",
-                "Start the Fabric trial, create an East US workspace, connect the repository, and map when to use Data Factory, lakehouse, warehouse, Real-Time Intelligence, data science, and Power BI.",
+                "Map when to use Data Factory, lakehouse, warehouse, Real-Time Intelligence, data science and Power BI. Check how long an approved workspace is available before planning labs across multiple weeks.",
                 5,
-                "Output: working trial and workspace, architecture sketch, dataset access, and a one-page workload decision map. Checkpoint: explain lakehouse versus warehouse without notes.",
+                "Output: workspace access plan, architecture sketch, dataset and workload decision map. Checkpoint: explain lakehouse versus warehouse without notes. Use existing approved capacity or group live labs within the available trial.",
                 "Learn Microsoft Fabric fundamentals"),
             CreateFabricSprintRefresh(
                 2,
-                UtcDate(2026, 8, 21),
                 "Fabric sprint 2: Ingest NYC Taxi data with Data Factory",
                 "Data Factory",
                 "Build a parameterized pipeline that copies monthly NYC Taxi Parquet data into a Bronze area in OneLake, then force and recover from one controlled failure.",
@@ -343,7 +389,6 @@ public static class DatabaseInitializer
                 "Complete the Microsoft Fabric beginner path"),
             CreateFabricSprintRefresh(
                 3,
-                UtcDate(2026, 8, 24),
                 "Fabric sprint 3: Build Bronze and Silver Delta tables in OneLake",
                 "OneLake and Delta",
                 "Create source-faithful Bronze storage and typed, deduplicated Silver Delta tables with null handling, quality flags, row-count reconciliation, and an idempotent rerun.",
@@ -351,7 +396,6 @@ public static class DatabaseInitializer
                 "Output: Bronze files, Silver Delta tables, schema and row-count checks, and a short explanation of partitioning and small-file tradeoffs."),
             CreateFabricSprintRefresh(
                 4,
-                UtcDate(2026, 8, 25),
                 "Fabric sprint 4: Transform data with PySpark and quality checks",
                 "Spark and notebooks",
                 "Use a Fabric notebook with PySpark and Spark SQL to clean taxi trips, join taxi-zone reference data, calculate quality metrics, and write reusable Silver and Gold Delta outputs.",
@@ -359,7 +403,6 @@ public static class DatabaseInitializer
                 "Output: rerunnable notebook, joins and deduplication, data-quality assertions, aggregate tables, and an explanation of schema drift and null handling."),
             CreateFabricSprintRefresh(
                 5,
-                UtcDate(2026, 8, 26),
                 "Fabric sprint 5: Build a Gold star schema and Fabric warehouse",
                 "Warehouse and T-SQL",
                 "Model FactTrip with date, zone, and payment dimensions, load the warehouse with T-SQL, and compare the same business metric from the lakehouse and warehouse.",
@@ -367,7 +410,6 @@ public static class DatabaseInitializer
                 "Output: fact and dimension tables, CTAS or INSERT SELECT load, one incremental path, reusable views or procedures, and basic query-performance evidence."),
             CreateFabricSprintRefresh(
                 6,
-                UtcDate(2026, 8, 27),
                 "Fabric sprint 6: Build a Direct Lake semantic model and Power BI report",
                 "Semantic model and Power BI",
                 "Create a star-schema semantic model and report for trips, revenue, tip rate, distance, duration, geography, and rolling trends using Direct Lake when appropriate.",
@@ -375,7 +417,6 @@ public static class DatabaseInitializer
                 "Output: model relationships, documented DAX measures, time-series and geography pages, and one performance-analyzer comparison."),
             CreateFabricSprintRefresh(
                 7,
-                UtcDate(2026, 8, 28),
                 "Fabric sprint 7: Replay taxi events with Eventstream and KQL",
                 "Real-Time Intelligence",
                 "Replay a bounded taxi-data slice as timestamped events, route it through Eventstream into an Eventhouse, query it with KQL, and build a real-time operations view.",
@@ -383,7 +424,6 @@ public static class DatabaseInitializer
                 "Output: replay process, Eventstream, KQL queries for counts, late events and fare outliers, and a dashboard. Checkpoint: explain event time versus ingestion time."),
             CreateFabricSprintRefresh(
                 8,
-                UtcDate(2026, 8, 31),
                 "Fabric sprint 8: Apply governance, lineage, and row-level security",
                 "Governance and security",
                 "Document ownership and lineage, apply descriptions, endorsements and sensitivity labels, then test workspace permissions and semantic-model row-level security by borough or zone.",
@@ -391,7 +431,6 @@ public static class DatabaseInitializer
                 "Output: catalog metadata, lineage capture, role definitions, and evidence from both an allowed and denied security test."),
             CreateFabricSprintRefresh(
                 9,
-                UtcDate(2026, 9, 1),
                 "Fabric sprint 9: Add monitoring, Git, and deployment pipelines",
                 "Operations and CI/CD",
                 "Capture pipeline monitoring and capacity evidence, connect the workspace to Git, use a feature branch, and promote a controlled change through Fabric deployment stages.",
@@ -399,7 +438,6 @@ public static class DatabaseInitializer
                 "Output: successful and failed run evidence, Git commit, Dev-to-Test comparison and deployment, rollback notes, and environment-specific configuration."),
             CreateFabricSprintRefresh(
                 10,
-                UtcDate(2026, 9, 2),
                 "Fabric sprint 10: Deliver the OpenText-ready NYC Taxi capstone",
                 "Capstone",
                 "Harden the complete ingestion-to-insight solution into a reproducible customer demo that explains workload choice, security, governance, monitoring, cost, and production limitations.",
@@ -414,7 +452,7 @@ public static class DatabaseInitializer
                     Domain = "Microsoft Fabric",
                     Category = "Customer discovery",
                     Description = "Turn OpenText conversations into three concrete Fabric design notes covering sources, latency, governance, security, operating model, and the recommended Fabric workload.",
-                    TargetDate = UtcDate(2026, 9, 11),
+                    TargetDate = UtcDate(2027, 5, 7),
                     Lane = LearningLane.Core,
                     Type = TrainingItemType.Project,
                     EstimatedHours = 3,
@@ -431,7 +469,7 @@ public static class DatabaseInitializer
                     Domain = "Microsoft Fabric",
                     Category = "Production readiness",
                     Description = "Add one production-like requirement such as schema evolution, incremental refresh, SLA monitoring, or a private enterprise source and document failure recovery.",
-                    TargetDate = UtcDate(2026, 9, 25),
+                    TargetDate = UtcDate(2027, 5, 14),
                     Lane = LearningLane.Core,
                     Type = TrainingItemType.Project,
                     EstimatedHours = 8,
@@ -448,7 +486,7 @@ public static class DatabaseInitializer
                     Domain = "Microsoft Fabric",
                     Category = "Content analytics",
                     Description = "Extend the capstone with a simulated content and metadata feed so the design covers documents, classifications, lineage, and analytical joins beyond structured trip data.",
-                    TargetDate = UtcDate(2026, 10, 9),
+                    TargetDate = UtcDate(2027, 5, 21),
                     Lane = LearningLane.Core,
                     Type = TrainingItemType.Project,
                     EstimatedHours = 8,
@@ -465,13 +503,13 @@ public static class DatabaseInitializer
                     Domain = "Microsoft Fabric",
                     Category = "DP-600",
                     Description = "Take the free DP-600 practice assessment and map every missed objective to the current study guide and a focused lab or review task.",
-                    TargetDate = UtcDate(2026, 10, 23),
+                    TargetDate = UtcDate(2027, 5, 28),
                     Lane = LearningLane.Core,
                     Type = TrainingItemType.Learning,
                     EstimatedHours = 4,
                     Priority = 4,
                     ProjectDriven = true,
-                    Notes = "Output: baseline score, objective-level gap map, and a dated preparation backlog for the December target."
+                    Notes = "Output: baseline score, objective-level gap map and a dated preparation plan for DP-600."
                 }
             },
             new()
@@ -482,7 +520,7 @@ public static class DatabaseInitializer
                     Domain = "Microsoft Fabric",
                     Category = "Expert checkpoint",
                     Description = "Practice a full architecture review that covers requirements, workload selection, security, governance, latency, cost, migration, CI/CD, monitoring, and support boundaries.",
-                    TargetDate = UtcDate(2026, 11, 13),
+                    TargetDate = UtcDate(2027, 6, 4),
                     Lane = LearningLane.Core,
                     Type = TrainingItemType.Capstone,
                     EstimatedHours = 4,
@@ -499,8 +537,8 @@ public static class DatabaseInitializer
                     Domain = "Industry Events",
                     Category = "Microsoft Build 2026",
                     Description = "Review the most relevant Fabric, data, AI, and developer-platform announcements from Microsoft Build 2026, held June 2-3 in San Francisco and online.",
-                    TargetDate = UtcDate(2026, 9, 14),
-                    Lane = LearningLane.Core,
+                    TargetDate = UtcDate(2027, 3, 23),
+                    Lane = LearningLane.Stretch,
                     Type = TrainingItemType.Event,
                     EstimatedHours = 4,
                     Priority = 4,
@@ -514,13 +552,13 @@ public static class DatabaseInitializer
                     Title = "Track GitHub Universe 2026",
                     Domain = "Industry Events",
                     Category = "GitHub Universe 2026",
-                    Description = "Track GitHub Universe on October 28-29 at Fort Mason Center in San Francisco and online, focusing on Copilot, Actions, security, developer platforms, and Fabric CI/CD implications.",
-                    TargetDate = UtcDate(2026, 10, 29),
-                    Lane = LearningLane.Core,
+                    Description = "Watch the October 28-29 GitHub Universe 2026 recordings on Copilot, Actions and developer platforms. Pick one change that affects Fabric CI/CD.",
+                    TargetDate = UtcDate(2027, 2, 23),
+                    Lane = LearningLane.Stretch,
                     Type = TrainingItemType.Event,
                     EstimatedHours = 4,
                     Priority = 4,
-                    Notes = "Capture announcements and sessions during the event. Official event: https://githubuniverse.com/."
+                    Notes = "Compare the recordings with current documentation. Official event: https://githubuniverse.com/."
                 }
             },
             new()
@@ -531,7 +569,7 @@ public static class DatabaseInitializer
                     Domain = "Industry Events",
                     Category = "GitHub Universe follow-up",
                     Description = "Convert GitHub Universe announcements into at most three high-value learning changes, one updated lab, and one customer-ready developer-platform talk track.",
-                    TargetDate = UtcDate(2026, 11, 6),
+                    TargetDate = UtcDate(2027, 3, 9),
                     Lane = LearningLane.Core,
                     Type = TrainingItemType.Learning,
                     EstimatedHours = 4,
@@ -546,13 +584,13 @@ public static class DatabaseInitializer
                     Title = "Track Microsoft Ignite 2026",
                     Domain = "Industry Events",
                     Category = "Microsoft Ignite 2026",
-                    Description = "Track Microsoft Ignite on November 17-20 at Moscone Center in San Francisco and online, focusing on Fabric, Azure, AI, security, governance, and operations.",
-                    TargetDate = UtcDate(2026, 11, 20),
-                    Lane = LearningLane.Core,
+                    Description = "Review recordings from Microsoft Ignite 2026 (November 17-20) on Fabric, Azure, AI, governance and operations. Check what has shipped since the event.",
+                    TargetDate = UtcDate(2027, 1, 19),
+                    Lane = LearningLane.Stretch,
                     Type = TrainingItemType.Event,
                     EstimatedHours = 4,
                     Priority = 4,
-                    Notes = "Capture announcements and sessions during the event. Official event: https://ignite.microsoft.com/en-US/home."
+                    Notes = "Compare the recordings with current documentation. Official event: https://ignite.microsoft.com/en-US/home."
                 }
             },
             new()
@@ -562,8 +600,8 @@ public static class DatabaseInitializer
                     Title = "Review Microsoft Ignite 2026 announcements",
                     Domain = "Industry Events",
                     Category = "Microsoft Ignite follow-up",
-                    Description = "Review the ten business days after Ignite and convert major Fabric, Azure, AI, security, and governance changes into a small, prioritized learning backlog.",
-                    TargetDate = UtcDate(2026, 12, 4),
+                    Description = "Choose the most useful Fabric, Azure, AI and governance changes from Ignite. Compare them with current release notes and update one lab.",
+                    TargetDate = UtcDate(2027, 2, 2),
                     Lane = LearningLane.Core,
                     Type = TrainingItemType.Learning,
                     EstimatedHours = 5,
@@ -579,8 +617,7 @@ public static class DatabaseInitializer
     }
 
     private static PlanItemRefresh CreateFabricSprintRefresh(
-        int day,
-        DateTime targetDate,
+        int step,
         string title,
         string category,
         string description,
@@ -594,11 +631,11 @@ public static class DatabaseInitializer
             {
                 Title = title,
                 Domain = "Microsoft Fabric",
-                Category = $"Sprint day {day}: {category}",
+                Category = $"Step {step}: {category}",
                 Description = description,
-                TargetDate = targetDate,
-                Lane = LearningLane.RapidRamp,
-                Type = day == 10 ? TrainingItemType.Capstone : day == 1 ? TrainingItemType.Learning : TrainingItemType.Lab,
+                TargetDate = UtcDate(2027, 2, 26).AddDays(7 * (step - 1)),
+                Lane = LearningLane.Core,
+                Type = step == 10 ? TrainingItemType.Capstone : step == 1 ? TrainingItemType.Learning : TrainingItemType.Lab,
                 EstimatedHours = estimatedHours,
                 Priority = 5,
                 ProjectDriven = true,
@@ -1897,6 +1934,8 @@ public static class DatabaseInitializer
             return;
         }
 
+        await EnsureReturnScheduleAsync(db, document.Items);
+
         var existingTitles = (await db.TrainingItems
             .AsNoTracking()
             .Select(item => item.Title)
@@ -1981,7 +2020,8 @@ public static class DatabaseInitializer
         DateTime TargetDate,
         LearningLane Lane,
         int Priority,
-        bool ProjectDriven);
+        bool ProjectDriven,
+        DateTime? PreviousTarget = null);
 
     private sealed class PlanItemRefresh
     {

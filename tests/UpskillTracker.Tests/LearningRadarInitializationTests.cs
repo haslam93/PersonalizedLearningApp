@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using UpskillTracker.Data;
 using UpskillTracker.Models;
+using UpskillTracker.Services;
 
 namespace UpskillTracker.Tests;
 
@@ -29,6 +30,28 @@ public sealed class LearningRadarInitializationTests
         await VerifyRadarUpgradeAsync(app, "en-US");
     }
 
+    [Fact]
+    public async Task New_plan_starts_with_a_four_hour_review_week_and_no_missed_seeds()
+    {
+        await using var app = new PortalApplicationFactory();
+        await using var db = await app.OpenDatabaseAsync();
+        var today = new DateTime(2026, 12, 28, 0, 0, 0, DateTimeKind.Utc);
+        var active = (await db.TrainingItems.ToListAsync()).Where(TrainingPlanPrioritizer.IsActionable).ToList();
+        Assert.All(active, item => Assert.True(item.TargetDate > today, item.Title));
+        var firstWeek = TrainingPlanPrioritizer.OrderForFocus(active, today)
+            .Where(item => item.TargetDate <= today.AddDays(7)).ToList();
+        Assert.Equal(6, firstWeek.Count);
+        Assert.Equal(4m, firstWeek.Sum(item => item.EstimatedHours));
+        Assert.Contains("who pays", firstWeek[0].Title);
+        var resources = await db.Resources.ToListAsync();
+        Assert.All(firstWeek, item =>
+        {
+            Assert.True(TrainingPlanPrioritizer.IsUrgentReview(item, today));
+            Assert.NotNull(LearningInsightsBuilder.ReadBrief(item.Notes));
+            Assert.Contains($"Link: {TaskResourceMatcher.GetMatches(item, resources, 1).Single().Url}", item.Notes);
+        });
+    }
+
     private static async Task VerifyRadarUpgradeAsync(PortalApplicationFactory app, string culture)
     {
         var environment = app.Services.GetRequiredService<IWebHostEnvironment>();
@@ -46,19 +69,45 @@ public sealed class LearningRadarInitializationTests
         {
             Title = "Local-only custom learning plan",
             Domain = "Testing",
-            TargetDate = new DateTime(2028, 1, 3, 0, 0, 0, DateTimeKind.Utc),
+            TargetDate = new DateTime(2026, 9, 3, 0, 0, 0, DateTimeKind.Utc),
             Status = TrackerStatus.InProgress,
             ProgressPercent = 45,
             Notes = "Keep my own notes",
             Evidence = "Keep my existing evidence"
         };
         int expectedCount;
+        var oldDate = personalItem.TargetDate;
+        var customDate = oldDate.AddYears(2);
+        const string holidayReview = "Explore Copilot Code Review with Agent Skills and MCP (GA)";
+        var holiday = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var oldRadar = entries[0].GetProperty("title").GetString()!;
+        var expectedRadarDate = DateOnly.ParseExact(entries[0].GetProperty("targetDate").GetString()!,
+            "yyyy-MM-dd", CultureInfo.InvariantCulture).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
         await using (var db = await app.OpenDatabaseAsync())
         {
             Assert.True(await db.AppMetadataEntries.AnyAsync(
                 metadata => metadata.Key == "fabric-opentext-events-priorities-v2"));
-            // Simulate an existing installation receiving a new radar catalog item.
+            // Simulate the previous release, including both old seeds and personal edits.
+            db.AppMetadataEntries.Remove(await db.AppMetadataEntries.SingleAsync(
+                metadata => metadata.Key == "return-schedule-2026-12-v1"));
+            var step = await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Fabric sprint 1:"));
+            step.Lane = LearningLane.RapidRamp;
+            step.TargetDate = oldDate;
+            step.Status = TrackerStatus.InProgress;
+            step.ProgressPercent = 45;
+            step.Notes = "Keep my own notes";
+            step.Evidence = "Keep my existing evidence";
+            var completed = await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Fabric sprint 2:"));
+            completed.Status = TrackerStatus.Completed;
+            completed.CompletedUtc = completed.TargetDate = oldDate;
+            var blocked = await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Fabric sprint 3:"));
+            blocked.Status = TrackerStatus.Blocked;
+            blocked.TargetDate = oldDate;
+            (await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Fabric sprint 4:"))).TargetDate = customDate;
+            (await db.TrainingItems.SingleAsync(item => item.Title == oldRadar)).TargetDate = oldDate;
+            (await db.TrainingItems.SingleAsync(item => item.Title == holidayReview)).TargetDate = holiday;
+            (await db.TrainingItems.SingleAsync(item => item.Category == "AI-103")).TargetDate = oldDate;
             db.TrainingItems.Remove(await db.TrainingItems.SingleAsync(item => item.Title == title));
             db.Resources.RemoveRange(await db.Resources.Where(resource => resource.Url == sourceUrl).ToListAsync());
             db.TrainingItems.Add(personalItem);
@@ -71,6 +120,26 @@ public sealed class LearningRadarInitializationTests
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
             await DatabaseInitializer.InitializeAsync(app.Services);
+            await using (var db = await app.OpenDatabaseAsync())
+            {
+                var step = await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Fabric sprint 1:"));
+                Assert.Equal(2027, step.TargetDate.Year);
+                Assert.Equal(LearningLane.Core, step.Lane);
+                Assert.Equal(TrackerStatus.InProgress, step.Status);
+                Assert.Equal(45, step.ProgressPercent);
+                Assert.Equal(personalItem.Notes, step.Notes);
+                Assert.Equal(personalItem.Evidence, step.Evidence);
+                Assert.Equal(expectedRadarDate, (await db.TrainingItems.SingleAsync(item => item.Title == oldRadar)).TargetDate);
+                Assert.True((await db.TrainingItems.SingleAsync(item => item.Title == holidayReview)).TargetDate > holiday.AddDays(3));
+                var completed = await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Fabric sprint 2:"));
+                Assert.Equal(oldDate, completed.TargetDate);
+                Assert.Equal(oldDate, completed.CompletedUtc);
+                Assert.Equal(oldDate, (await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Fabric sprint 3:"))).TargetDate);
+                Assert.Equal(customDate, (await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Fabric sprint 4:"))).TargetDate);
+                Assert.Equal(2027, (await db.TrainingItems.SingleAsync(item => item.Category == "AI-103")).TargetDate.Year);
+                step.TargetDate = oldDate;
+                await db.SaveChangesAsync();
+            }
             await DatabaseInitializer.InitializeAsync(app.Services);
         }
         finally
@@ -80,6 +149,7 @@ public sealed class LearningRadarInitializationTests
 
         await using (var db = await app.OpenDatabaseAsync())
         {
+            Assert.Equal(oldDate, (await db.TrainingItems.SingleAsync(item => item.Title.StartsWith("Fabric sprint 1:"))).TargetDate);
             var imported = await db.TrainingItems.SingleAsync(item => item.Title == title);
             Assert.Equal(expectedDate, imported.TargetDate);
             Assert.Single(await db.Resources.Where(resource => resource.Url == sourceUrl).ToListAsync());

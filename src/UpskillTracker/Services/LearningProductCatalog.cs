@@ -14,7 +14,7 @@ public static class LearningProductCatalog
         new("foundry-iq", "Foundry IQ", "Permission-aware knowledge retrieval for agents.",
             "https://ai.azure.com/", "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/what-is-foundry-iq",
             "Read the overview, choose two synthetic documents, and sketch a knowledge source, knowledge base, retrieval request, and citation. Identify the access boundary; do not connect your work notebook.",
-            ["foundry iq", "foundryiq"]),
+            ["foundry iq", "foundryiq", "azure ai search"]),
         new("fabric", "Microsoft Fabric", "OneLake, engineering, analytics, and governance.",
             "https://app.fabric.microsoft.com/", "https://learn.microsoft.com/en-us/fabric/get-started/microsoft-fabric-overview",
             "Open an existing workspace and sketch a Bronze-to-Silver-to-Gold path using the public NYC Taxi dataset. Identify one data-quality check. Do not start a trial or create paid capacity just for this session.",
@@ -82,7 +82,7 @@ public static class LearningProductCatalog
                 .OrderByDescending(item => item.PublishedUtc).ToList();
             var unfinished = plan.Where(item => item.Status != TrackerStatus.Completed && Matches(product, item)).ToList();
             var next = TrainingPlanPrioritizer.OrderForFocus(
-                unfinished.Where(item => item.Status != TrackerStatus.Blocked), today).FirstOrDefault();
+                unfinished.Where(TrainingPlanPrioritizer.IsActionable), today).FirstOrDefault();
             return new ProductCatchUp(product, updates,
                 updates.Count(item => !states.TryGetValue(item.Url, out var state) || !state.IsSeen),
                 unfinished.Count, next);

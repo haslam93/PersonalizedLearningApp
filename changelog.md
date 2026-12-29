@@ -2,7 +2,7 @@
 title: Changelog
 description: Chronological record of major product, infrastructure, deployment, authentication, and documentation changes for Hammad's Learning Portal
 author: Microsoft
-ms.date: 2026-10-19
+ms.date: 2026-12-28
 ms.topic: reference
 keywords:
   - changelog
@@ -12,6 +12,15 @@ keywords:
   - deployment
 estimated_reading_time: 6
 ---
+
+## 2026-12-28
+
+### Return-to-learning week
+
+* Integrated 27 lessons from ten reviewed radar proposals. Added six lessons on .NET support, Copilot model changes, Power BI, Fabric IQ migration, Foundry IQ retrieval and Fabric governance. Corrected stale dates, preview claims and references.
+* Scheduled six urgent reviews totaling four hours from December 29 to January 4. Rescheduled missed seeds once, staggered Fabric and AI milestones, and separated conference replay targets from event dates. No runtime or infrastructure change.
+* Added a selectable session agenda, first-step and completion briefs, a bookmarkable urgent Plan filter, exact Timeline dates and a switch for optional work. Blocked and completed items no longer appear as recommendations.
+* Restyled the portal and PIN screen with Microsoft colors, Segoe UI, illustrated pages, compact navigation and dark mode. Extended import, prioritization and browser coverage.
 
 ## 2026-10-19
 

@@ -16,11 +16,11 @@ public class TrackerService(
 
     public DateTimeOffset? DatabaseUnavailableSinceUtc => databaseAvailabilityState.LastFailureUtc;
 
-    public async Task<DashboardSnapshot> GetDashboardSnapshotAsync(bool includeNotebookLinks = true)
+    public async Task<DashboardSnapshot> GetDashboardSnapshotAsync(bool includeNotebookLinks = true, DateTime? localDay = null)
     {
         return await ExecuteReadAsync(async db =>
         {
-            var today = GetUtcToday();
+            var today = localDay?.Date ?? GetUtcToday();
             var endOfMonth = new DateTime(today.Year, today.Month, DateTime.DaysInMonth(today.Year, today.Month), 0, 0, 0, DateTimeKind.Utc);
 
             var trainingItems = await db.TrainingItems
@@ -77,7 +77,7 @@ public class TrackerService(
                 .Take(6)
                 .ToList();
             var focusItems = TrainingPlanPrioritizer
-                .OrderForFocus(activeItems, today)
+                .OrderForFocus(activeItems.Where(TrainingPlanPrioritizer.IsActionable), today)
                 .Take(5)
                 .ToList();
 

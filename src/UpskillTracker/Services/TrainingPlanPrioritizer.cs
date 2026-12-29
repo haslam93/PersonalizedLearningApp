@@ -6,6 +6,14 @@ public static class TrainingPlanPrioritizer
 {
     private const int DueSoonWindowDays = 14;
     private const int UrgentRampWindowDays = 21;
+    private const int ReviewWindowDays = 7;
+
+    public static bool IsActionable(TrainingItem item)
+        => item.Status is TrackerStatus.NotStarted or TrackerStatus.InProgress;
+
+    public static bool IsUrgentReview(TrainingItem item, DateTime today)
+        => IsActionable(item) && item.Lane == LearningLane.RapidRamp && !item.ProjectDriven &&
+            item.TargetDate.Date <= today.Date.AddDays(ReviewWindowDays);
 
     public static PlanAttentionLevel GetAttentionLevel(TrainingItem item, DateTime today)
     {
@@ -48,7 +56,7 @@ public static class TrainingPlanPrioritizer
     }
 
     public static bool IsUrgentRamp(TrainingItem item, DateTime today)
-        => item.Status != TrackerStatus.Completed &&
+        => IsActionable(item) &&
             item.Lane == LearningLane.RapidRamp &&
             item.ProjectDriven &&
             item.TargetDate.Date <= today.Date.AddDays(UrgentRampWindowDays);
@@ -56,8 +64,10 @@ public static class TrainingPlanPrioritizer
     public static bool IsNiceToHave(TrainingItem item)
         => item.Lane == LearningLane.Stretch && !item.ProjectDriven;
 
-    public static string GetCommitmentLabel(TrainingItem item) => item.Lane switch
+    public static string GetCommitmentLabel(TrainingItem item, DateTime? today = null) => item.Lane switch
     {
+        LearningLane.RapidRamp when !item.ProjectDriven =>
+            today.HasValue && IsUrgentReview(item, today.Value) ? "Urgent review" : "Review",
         LearningLane.RapidRamp => "Urgent ramp",
         LearningLane.Stretch when !item.ProjectDriven => "Nice to have",
         _ => "Core commitment"
@@ -83,6 +93,11 @@ public static class TrainingPlanPrioritizer
 
     public static int GetFocusRank(TrainingItem item, DateTime today)
     {
+        if (IsUrgentReview(item, today))
+        {
+            return -1;
+        }
+
         if (IsUrgentRamp(item, today))
         {
             return 0;
@@ -110,7 +125,9 @@ public static class TrainingPlanPrioritizer
     public static IOrderedEnumerable<TrainingItem> OrderForFocus(IEnumerable<TrainingItem> items, DateTime today)
         => items
             .OrderBy(item => GetFocusRank(item, today))
+            .ThenBy(item => IsUrgentReview(item, today) ? item.TargetDate.Date : DateTime.MinValue)
             .ThenByDescending(item => item.Status == TrackerStatus.InProgress)
             .ThenBy(item => item.TargetDate)
-            .ThenByDescending(item => item.Priority);
+            .ThenByDescending(item => item.Priority)
+            .ThenBy(item => item.Title, StringComparer.OrdinalIgnoreCase);
 }

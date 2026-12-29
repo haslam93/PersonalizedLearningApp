@@ -2,7 +2,7 @@
 title: Copilot project memory
 description: Persistent summary of the Azure AI Upskilling Hub application, GitHub configuration, deployment model, and maintenance instructions for future coding sessions
 author: Microsoft
-ms.date: 2026-10-19
+ms.date: 2026-12-28
 ms.topic: reference
 keywords:
   - copilot
@@ -53,7 +53,8 @@ When making meaningful changes, update this file and also update
   * `LearningStudio` is the Dashboard's primary experience: ranked next action, resource links, Learn / Apply / Recall guide, topic progress map, and local-week activity chart
   * 15/30/60-minute budgets are planning guides, not timers or logged study time; map percentages represent recorded plan progress, not proficiency
   * default to 15 minutes; `StartTrainingItemAsync` changes only NotStarted to InProgress and records one start without inventing progress or overwriting notes/evidence
-  * `LearningStudioSession.FocusItemId` retains an explicitly chosen Products step within the current visit; reset returns to prioritizer recommendations without changing deadlines
+  * `LearningStudioSession.FocusItemId` retains an explicitly chosen agenda or Products step within the current visit; selecting a step must not start it, log progress, or change deadlines
+  * `LearningInsightsBuilder.ReadBrief` extracts the first step and completion criteria from structured radar notes; keep the exact primary resource available, never a private notebook shortcut
   * `LearningInsightsBuilder` computes topic progress, local-week counts, remaining effort, and self-assessed 1/3/7-day recall intervals
   * recall is stored as ordinary `NoteEntry` rows with category `Active recall` and exact `training:<id>` / `confidence:<value>` tags; do not introduce a migration for these features
   * review dates use the original reflection `CreatedUtc` in the browser time zone, not `UpdatedUtc`
@@ -61,13 +62,14 @@ When making meaningful changes, update this file and also update
   * Home uses `?view=` for eleven bookmarkable tabs, including `products`, and passes topic-specific `PlanNavigationRequest.Domain` to the Plan filter; navigation resolves tab keys rather than hardcoding shifted indices
   * opening a video is not evidence of watching: only an explicit Seen action records a watched-video event; do not rewrite existing history
 * Learning-plan behavior:
-  * `TrainingPlanPrioritizer` ranks overdue, due-soon, active, core, and nice-to-have items consistently across the Dashboard and Plan tabs
+  * `TrainingPlanPrioritizer.IsUrgentReview` selects actionable non-project RapidRamp items due within seven browser-local days or already missed, in deadline order; `?view=plan&focus=urgent` opens that filter. Project ramps use a separate 21-day window. Never recommend blocked or completed items.
   * core completion excludes `LearningLane.Stretch` items unless they are project-driven
-  * the Microsoft Fabric plan is a 10-business-day pre-India sprint followed by production hardening, an OpenText-style content scenario, a DP-600 gap assessment, and a customer architecture review
+  * the ten weekly Microsoft Fabric steps follow the AI capstone, then production hardening, an OpenText-style content scenario, a DP-600 gap assessment, and a customer architecture review
   * the one-time `fabric-opentext-events-priorities-v2` refresh updates existing seeded titles and scheduling while preserving status, progress, notes, evidence, and completion history
+  * `return-schedule-2026-12-v1` reschedules only missed known seeds, the three exact old architecture/capstone defaults and the January 1 optional code-review default. Save the marker with the changes; never roll forward dates on each startup. Radar rescheduling requires both a known title and its import marker. New radar entries keep their own dates and lanes.
   * certifications reuse the existing `TrainingItems` table with `TrainingItemType.Certification`, avoiding a production schema migration
   * the Certifications tab tracks target date, progress, status, preparation notes, and evidence and can import curated Microsoft, GitHub, and Databricks goals
-  * GH-600 is seeded as completed, DP-600 targets December 18, 2026, and AI-103 resumes after the urgent Fabric sprint with an October 16, 2026 target
+  * GH-600 is seeded as completed. The AI-103 and DP-600 study targets come from `CertificationCatalog` (June 18 and August 13, 2027).
 * Learning-history behavior:
   * `LearningActivities` is an append-only event table for starts, progress, completions, certifications, resource and announcement reads, watched videos, reflections, and personal-tool launches
   * existing production data is backfilled once behind metadata key `learning-history-backfill-v1`
@@ -98,7 +100,7 @@ When making meaningful changes, update this file and also update
   * the main app bar uses a minimal title and no fixed date badge
   * `components-reconnect-modal` must remain available so an open tab recovers cleanly when an Azure deployment replaces its Blazor Server circuit
   * Home does not load a second dashboard snapshot or repeat urgency metrics; `LearningStudio` leads the Dashboard and compact reporting follows it
-  * `learning.css` bridges existing MudBlazor components to shared Clawpilot color variables; `theme.js` handles explicit, saved, and system theme preferences before first paint
+  * `learning.css` bridges MudBlazor to Microsoft-inspired light and dark color variables. Both app and authentication documents load `theme.js` before first paint for explicit, saved, and system theme preferences.
   * keep visible keyboard focus, skip navigation, reduced-motion support, and the reconnect overlay
   * overview metric buttons keep their label, value, and action as separate stacked elements; do not place heading components inline inside native buttons
   * overdue optional work does not trigger the main reminder warning
