@@ -357,6 +357,7 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
                 await page.goto(`${url}/?view=${view}`);
                 await page.locator(selector).first().waitFor();
                 await noHorizontalOverflow(page);
+                assert.equal(new URL(page.url()).searchParams.get("view"), view);
                 assert.equal(await page.locator("#blazor-error-ui").isVisible(), false, `${view} crashed`);
                 if (view === "products") await page.screenshot({ path: path.join(artifacts, "products-mobile.png"), fullPage: true });
             }
@@ -394,4 +395,6 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
         await writeFile(path.join(artifacts, "app.log"), serverLog.replaceAll(pin, "[test PIN]"));
         await rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
+    assert.ok(!serverLog.includes("fail: Microsoft.AspNetCore.Components.Server.Circuits.RemoteNavigationManager"),
+        "Reloading or locking must not navigate from a disconnected circuit. See app.log.");
 });
