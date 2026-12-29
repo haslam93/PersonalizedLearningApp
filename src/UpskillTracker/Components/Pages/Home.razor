@@ -13,7 +13,9 @@
 	</MudAlert>
 }
 
-<MudTabs ActivePanelIndex="@activeTabIndex" ActivePanelIndexChanged="SelectTabAsync" MinimumTabWidth="90px" Elevation="0" PanelClass="pt-5" Class="tracker-tabs">
+@* ActivePanelIndexChanged also fires as panels are disposed. Only activation should navigate. *@
+<MudTabs ActivePanelIndex="@activeTabIndex" OnPreviewInteraction="@(tab => SelectTabAsync(tab.PanelIndex))"
+         MinimumTabWidth="90px" Elevation="0" PanelClass="pt-5" Class="tracker-tabs">
 	<MudTabPanel Text="Dashboard" Icon="@Icons.Material.Filled.Dashboard">
 		<DashboardView LearningSession="@learningSession" OnOpenPlan="NavigateToPlanAsync" OnOpenHistory="NavigateToHistoryAsync" OnOpenHistoryDate="NavigateToHistoryDateAsync" />
 	</MudTabPanel>
@@ -85,6 +87,8 @@
 
 	private Task SelectTabAsync(int index)
 	{
+		if (index == activeTabIndex) return Task.CompletedTask;
+
 		activeTabIndex = Math.Clamp(index, 0, TabKeys.Length - 1);
 		var uri = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
 		{

@@ -80,6 +80,7 @@ When making meaningful changes, update this file and also update
   * browser-local history dates and times are produced through `BrowserTimeZoneService`; do not group user-facing calendar days using the Azure host time zone
   * the History heatmap uses a roving keyboard tab stop with arrow-key navigation, scrolls to recent days on first render, and does not frame inactive days as failures
 * Navigation behavior:
+  * Home navigates on tab activation, not on index changes from panel disposal. The lock form requests a Blazor disconnect before its native antiforgery-protected logout POST.
   * overview, reminder, dashboard, and planner summary controls navigate to the relevant Plan filter
   * cross-tab Plan requests include a monotonically increasing request id so later Home renders do not overwrite a user's manual Plan filters
   * the forward Timeline excludes completed work; historical accomplishments belong in Learning History
