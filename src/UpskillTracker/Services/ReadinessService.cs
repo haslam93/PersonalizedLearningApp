@@ -58,18 +58,22 @@ public sealed class ReadinessService(IDbContextFactory<TrackerDbContext> dbFacto
             return false;
         }
     }
-
-    private static class BuildVersion
-    {
-        public static readonly string Version = typeof(Program).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
-        private static readonly string[] Parts = Version.Split('+', 2);
-
-        public static readonly string Commit = Parts.Length == 2 &&
-            Parts[1].Length is 40 or 64 && Parts[1].All(char.IsAsciiHexDigit)
-                ? Parts[1].ToLowerInvariant()
-                : "unknown";
-    }
 }
 
 public sealed record ReadinessResponse(string Status, string Version, string Commit);
+
+internal static class BuildVersion
+{
+    public static readonly string Version = typeof(Program).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+    private static readonly string[] Parts = Version.Split('+', 2);
+
+    public static readonly string Commit = Parts.Length == 2 &&
+        Parts[1].Length is 40 or 64 && Parts[1].All(char.IsAsciiHexDigit)
+            ? Parts[1].ToLowerInvariant()
+            : "unknown";
+
+    public static readonly string AssetKey = Commit == "unknown"
+        ? typeof(Program).Module.ModuleVersionId.ToString("N")
+        : Commit;
+}

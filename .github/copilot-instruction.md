@@ -102,6 +102,7 @@ When making meaningful changes, update this file and also update
   * `components-reconnect-modal` must remain available so an open tab recovers cleanly when an Azure deployment replaces its Blazor Server circuit
   * Home does not load a second dashboard snapshot or repeat urgency metrics; `LearningStudio` leads the Dashboard and compact reporting follows it
   * `learning.css` bridges MudBlazor to Microsoft-inspired light and dark color variables. Both app and authentication documents load `theme.js` before first paint for explicit, saved, and system theme preferences.
+  * Keep portal-owned asset URLs versioned with `BuildVersion.AssetKey` in both HTML documents. Without a new URL, returning browsers can reuse a previous release's CSS and JavaScript.
   * keep visible keyboard focus, skip navigation, reduced-motion support, and the reconnect overlay
   * overview metric buttons keep their label, value, and action as separate stacked elements; do not place heading components inline inside native buttons
   * overdue optional work does not trigger the main reminder warning

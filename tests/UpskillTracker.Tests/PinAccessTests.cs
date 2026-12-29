@@ -32,6 +32,25 @@ public sealed class PinAccessTests
         Assert.DoesNotContain("operating model", html, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task Sign_in_and_portal_load_themes_for_the_same_deployed_revision()
+    {
+        await using var app = new PortalApplicationFactory();
+        using var client = app.CreatePortalClient();
+        var health = Assert.IsType<ReadinessResponse>(await client.GetFromJsonAsync<ReadinessResponse>("/healthz"));
+        var signIn = await client.GetStringAsync("/auth/pin");
+        using var login = await LoginAsync(client);
+        var portal = await client.GetStringAsync("/");
+
+        var key = Regex.Match(signIn, @"href=""learning\.css\?v=([a-f0-9]{32,64})""").Groups[1].Value;
+        Assert.NotEmpty(key);
+        if (health.Commit != "unknown") Assert.Equal(health.Commit, key);
+        Assert.Contains($"src=\"theme.js?v={key}\"", signIn);
+        Assert.Contains($"src=\"theme.js?v={key}\"", portal);
+        Assert.Contains($"href=\"learning.css?v={key}\"", portal);
+        Assert.Contains($"href=\"UpskillTracker.styles.css?v={key}\"", portal);
+    }
+
     [Theory]
     [InlineData("/api/announcements/opened")]
     [InlineData("/auth/pin/logout")]
