@@ -9,13 +9,13 @@
     <meta name="theme-color" content="#f3f6fb" />
     <base href="/" />
     <meta name="description" content="A focused personal learning workspace: plan your next step, connect useful resources, and practice active recall." />
-    <script src="theme.js"></script>
+    <script src="theme.js?v=@BuildVersion.AssetKey"></script>
     <link rel="stylesheet" href="bootstrap/bootstrap.min.css" />
     <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" />
-    <link rel="stylesheet" href="app.css" />
-    <link rel="stylesheet" href="UpskillTracker.styles.css" />
-    <link rel="stylesheet" href="learning.css" />
-    <link rel="icon" type="image/svg+xml" href="learning-mark.svg" />
+    <link rel="stylesheet" href="app.css?v=@BuildVersion.AssetKey" />
+    <link rel="stylesheet" href="UpskillTracker.styles.css?v=@BuildVersion.AssetKey" />
+    <link rel="stylesheet" href="learning.css?v=@BuildVersion.AssetKey" />
+    <link rel="icon" type="image/svg+xml" href="learning-mark.svg?v=@BuildVersion.AssetKey" />
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 
@@ -39,7 +39,7 @@
             <button id="components-reconnect-reload" type="button" class="reconnect-button">Reload portal</button>
         </div>
     </div>
-    <script src="app.js"></script>
+    <script src="app.js?v=@BuildVersion.AssetKey"></script>
     <script>window.upskillTracker.initializeReconnectRecovery();</script>
     <script src="_framework/blazor.web.js"></script>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>

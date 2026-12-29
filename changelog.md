@@ -22,6 +22,7 @@ estimated_reading_time: 6
 * Added a selectable session agenda, first-step and completion briefs, a bookmarkable urgent Plan filter, exact Timeline dates and a switch for optional work. Blocked and completed items no longer appear as recommendations.
 * Restyled the portal and PIN screen with Microsoft colors, Segoe UI, illustrated pages, compact navigation and dark mode. Extended import, prioritization and browser coverage.
 * Prevented tab teardown from navigating during reloads and requested a clean circuit disconnect when locking the portal. Browser checks now also catch server-side navigation failures.
+* Versioned portal styles, scripts and illustrations by release so returning browsers do not pair the refreshed layout with cached assets from a previous deployment.
 
 ## 2026-10-19
 
