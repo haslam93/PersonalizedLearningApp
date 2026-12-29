@@ -116,6 +116,66 @@ public sealed class TrackerLearningTests : IAsyncLifetime
         Assert.Equal(before, (await tracker.GetLearningHistoryAsync()).TotalActivities);
     }
 
+    [Theory]
+    [InlineData(TrainingItemType.Lab, LearningActivityType.ItemCompleted)]
+    [InlineData(TrainingItemType.Certification, LearningActivityType.CertificationEarned)]
+    public async Task CardCompletionUsesSavedEvidenceAndOnlyRecordsOnce(TrainingItemType type, LearningActivityType activity)
+    {
+        var item = new TrainingItem
+        {
+            Title = "Live briefing", Domain = "Fabric", Type = type, Notes = "My notes", Evidence = "My demo",
+            Status = TrackerStatus.InProgress, ProgressPercent = 40, Priority = 5, Lane = LearningLane.RapidRamp
+        };
+        await tracker.SaveTrainingItemAsync(item);
+        var card = Assert.Single(await tracker.GetTrainingItemsAsync());
+        card.Evidence = "Unsaved form draft";
+
+        Assert.True(await tracker.UpdateTrainingProgressAsync(card, TrackerStatus.Completed));
+        Assert.False(await tracker.UpdateTrainingProgressAsync(card, TrackerStatus.Completed));
+        Assert.False(await tracker.UpdateTrainingProgressAsync(card, TrackerStatus.Blocked));
+
+        var saved = Assert.Single(await tracker.GetTrainingItemsAsync());
+        Assert.Equal(TrackerStatus.Completed, saved.Status);
+        Assert.Equal(100, saved.ProgressPercent);
+        Assert.NotNull(saved.CompletedUtc);
+        Assert.Equal(saved.CompletedUtc, saved.LastStatusChangedUtc);
+        Assert.Equal(item.Notes, saved.Notes);
+        Assert.Equal(item.Evidence, saved.Evidence);
+        Assert.Equal(item.TargetDate, saved.TargetDate);
+        Assert.Equal(item.Lane, saved.Lane);
+        Assert.Equal(item.Priority, saved.Priority);
+        Assert.Empty((await tracker.GetDashboardSnapshotAsync()).FocusItems);
+        var completion = Assert.Single((await tracker.GetLearningHistoryAsync()).Activities, row => row.Type == activity);
+        Assert.Equal("My demo", completion.Detail);
+        Assert.Equal(100, completion.ProgressPercent);
+    }
+
+    [Fact]
+    public async Task ProgressShortcutsDoNotOverwriteNewerWorkOrInventProgressOnResume()
+    {
+        await tracker.SaveTrainingItemAsync(new TrainingItem { Title = "Drill", Domain = "Fabric" });
+        async Task<TrainingItem> ReadAsync() => Assert.Single(await tracker.GetTrainingItemsAsync());
+        var original = await ReadAsync();
+        Assert.True(await tracker.UpdateTrainingProgressAsync(original, TrackerStatus.InProgress));
+        var started = await ReadAsync();
+        Assert.True(await tracker.UpdateTrainingProgressAsync(started, TrackerStatus.InProgress, 50));
+        var half = await ReadAsync();
+        Assert.Equal(started.LastStatusChangedUtc, half.LastStatusChangedUtc);
+        Assert.False(await tracker.UpdateTrainingProgressAsync(half, TrackerStatus.InProgress, 25));
+        Assert.True(await tracker.UpdateTrainingProgressAsync(half, TrackerStatus.Blocked));
+        var blocked = await ReadAsync();
+        Assert.False(await tracker.UpdateTrainingProgressAsync(half, TrackerStatus.Completed));
+        Assert.False(await tracker.UpdateTrainingProgressAsync(blocked, TrackerStatus.InProgress, 75));
+        Assert.True(await tracker.UpdateTrainingProgressAsync(blocked, TrackerStatus.InProgress));
+        var resumed = await ReadAsync();
+        Assert.Equal(TrackerStatus.InProgress, resumed.Status);
+        Assert.Equal(50, resumed.ProgressPercent);
+        Assert.Null(resumed.CompletedUtc);
+        var history = await tracker.GetLearningHistoryAsync();
+        Assert.Single(history.Activities, row => row.Type == LearningActivityType.ProgressUpdated);
+        Assert.DoesNotContain(history.Activities, row => row.Type == LearningActivityType.ItemCompleted);
+    }
+
     [Fact]
     public async Task PrivateNotebookLinksStayOutOfCopilotResourceAndDashboardReads()
     {

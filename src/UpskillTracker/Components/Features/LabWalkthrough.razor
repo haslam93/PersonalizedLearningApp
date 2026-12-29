@@ -1,0 +1,58 @@
+@using UpskillTracker.Data
+@inject IJSRuntime JSRuntime
+@inject ISnackbar Snackbar
+
+<details class="lab-guide">
+    <summary>Lab guide <span>@Guide.Steps.Count steps</span></summary>
+    @if (Brief is { } brief)
+    {
+        <p><strong>First 15 minutes:</strong> @brief.FirstStep</p>
+        <p><strong>Done when:</strong> @brief.DoneWhen</p>
+    }
+    <p><strong>Setup:</strong> @Guide.Setup</p>
+    <ol>
+        @foreach (var step in Guide.Steps)
+        {
+            <li>
+                <strong>@step.Title</strong>
+                <p>@step.Instructions</p>
+                @if (step.Code is { Length: > 0 } sample)
+                {
+                    <div class="lab-sample">
+                        <button class="studio-text-button" type="button" aria-label="@($"Copy example: {step.Title}")"
+                                @onclick="@(() => CopyAsync(sample))">
+                            <MudIcon Icon="@Icons.Material.Outlined.ContentCopy" Size="Size.Small" /> Copy
+                        </button>
+                        <pre tabindex="0" aria-label="@step.Title"><code>@sample</code></pre>
+                    </div>
+                }
+                @if (Uri.TryCreate(step.Reference, UriKind.Absolute, out var source) && source.Scheme == Uri.UriSchemeHttps)
+                {
+                    <a href="@source.AbsoluteUri" target="_blank" rel="noopener noreferrer" class="studio-text-link"
+                       aria-label="@($"{step.Title} reference on {source.Host}")">
+                        @source.Host <MudIcon Icon="@Icons.Material.Filled.NorthEast" Size="Size.Small" />
+                    </a>
+                }
+            </li>
+        }
+    </ol>
+    <p class="lab-question"><strong>Customer question</strong> @Guide.CustomerQuestion</p>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public LabGuide Guide { get; set; } = null!;
+    [Parameter] public (string FirstStep, string DoneWhen)? Brief { get; set; }
+
+    private async Task CopyAsync(string sample)
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("upskillTracker.copyText", sample);
+            Snackbar.Add("Example copied.", Severity.Success);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("Clipboard unavailable. Select and copy the example directly.", Severity.Warning);
+        }
+    }
+}

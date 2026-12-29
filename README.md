@@ -2,7 +2,7 @@
 title: Hammad's Learning Portal
 description: Personal learning and certification tracker with actionable planning, learning history, personal tools, GitHub Copilot chat, and Azure deployment automation
 author: Microsoft
-ms.date: 2026-12-28
+ms.date: 2026-12-29
 ms.topic: overview
 keywords:
   - learning portal
@@ -142,6 +142,8 @@ matching items or re-adding items deleted after the update.
 ### Feature overview
 
 * A weekly dashboard with a selectable agenda, first steps, completion criteria, references, and a visual Learn / Apply / Recall guide for 15, 30, or 60 minutes
+* One-click completion and progress shortcuts on Dashboard, Plan, Products, Timeline and Certifications, with check buttons on compact rows
+* [Guided labs](https://halearningapp.azurewebsites.net/?view=plan&focus=labs) with setup, copyable examples, official references and customer questions. Completed labs stay available for reuse.
 * An interactive topic map with average recorded progress and completion counts; each topic opens its exact Plan filter
 * Active recall grounded in your own plan descriptions, notes, and evidence, with self-assessed 1-, 3-, or 7-day review intervals
 * Recall drafts that survive tab changes during the current visit, plus saved reflections in Notes and durable Learning History
@@ -165,23 +167,36 @@ matching items or re-adding items deleted after the update.
 * Fabric hardening and architecture practice, plus separate study dates for 2026 Build, GitHub Universe, and Microsoft Ignite recordings
 * GH-600 recorded as completed, with study targets for AI-103 on June 18 and DP-600 on August 13, 2027
 
-### First week back
+### Hands-on week: December 29 to January 3
 
-The December catch-up adds 27 lessons from ten reviewed radar batches and six
-curated lessons. The first four hours cover the following changes. These are
-study dates, not the vendors' effective dates.
+The six guided labs take seven hours. The first three build one customer
+demo; the remaining labs can be taken independently. These are study
+targets, not product release dates. January 1 is free.
 
-| Study date | Review | Time |
+| Study date | Deliverable | Time |
 | --- | --- | ---: |
-| Dec 29, 2026 | Copilot code review billing before the Dec 30 change; plan the portal's .NET 10 upgrade | 60 min |
-| Dec 30 | Agent Framework Python package incident; App Service Node.js 26 patch | 90 min |
-| Dec 31 | Retired GitHub Copilot models and replacement choices | 30 min |
-| Jan 4, 2027 | Standalone and App Copilot retirement in Power BI on Jan 15 | 60 min |
+| Dec 29, 2026 | Fabric Eventhouse query for low bike availability, with freshness and refill tests | 60 min |
+| Dec 30 | Fabric app and server-side Foundry briefing grounded in live data | 90 min |
+| Dec 31 | Access matrix, model outage fallback and five-minute customer demo | 90 min |
+| Jan 2, 2027 | APIM v2 Unified Model API alias, backend switch, quotas and rollback | 60 min |
+| Jan 2 | Content Understanding invoice comparison, processing boundary and review cost | 60 min |
+| Jan 3 | Copilot review, Code Security AI Scan billing and a Perception decision exercise without tenant access | 60 min |
 
-Choose an agenda row to preview it without changing progress. **Start** marks
-the item in progress; **Open in plan** lets you record progress or completion.
-The next targets include migrating a Foundry agent to the Fabric IQ tool and
-rehearsing the ontology migration ahead of the January 31 retirement.
+Two half-hour reviews on December 29 cover the Copilot billing change and
+the .NET 10 upgrade. Power BI retirement planning on January 4 adds an hour
+to the rolling agenda. The Agent Framework, Node.js and retired Copilot model
+reviews move to January 7, 8 and 12 respectively for untouched defaults.
+
+Choose an agenda row to preview it without recording progress. Expand **Lab
+guide** for the exercise. Use an approved sandbox and synthetic data. The
+portal displays examples; it never runs the labs or provisions services.
+Fixtures are practice, not proof of a live deployment.
+
+**Mark complete** records 100% immediately. **Progress** offers higher
+25/50/75% milestones, start, block or resume as appropriate. In Plan, use
+**All work** to find a completed or blocked card and **Update** for notes,
+evidence, dates or corrections. Editing an item disables its own shortcuts
+until you save or leave the editor.
 
 ## UI notes
 
@@ -206,6 +221,7 @@ The dashboard gives learning actions priority over reporting and backlog pressur
 * If an Azure deployment replaces an open Blazor Server circuit, the shell shows a reconnect overlay and reloads automatically when the old circuit is rejected
 * The dashboard includes a dedicated video watch tracker with queue, seen count, and completion progress
 * The announcement section uses a stream switcher so Microsoft updates and curated industry posts stay separate
+* **High impact only** filters for explicit security advisories, lifecycle, breaking, required action, billing and default changes, and selected official GA announcements. The flag shows the matched reason, not a personalized risk assessment. Unread posts come first, then impact and recency within each group. **Include seen** brings back previously read posts.
 * The announcement feed starts with six items and offers show-more and show-fewer controls instead of creating an excessively long mobile page
 * The learning dashboard renders before external announcement feeds finish; a failed refresh reports a problem instead of erasing the last successful cached feed
 * Plan, certification, resource, note, and channel deletion requires confirmation
@@ -278,7 +294,7 @@ npm test
 ```
 
 The browser suite launches its own local app with a temporary SQLite database
-and a randomly generated test PIN. It exercises learning navigation, recall
+and a randomly generated test PIN. It exercises card updates, lab guides, announcement filters, navigation, recall
 persistence, product-to-session handoff, notebook-link persistence and copying,
 cancellation of deletion, themes, and all eleven tabs at mobile
 width. It never connects to the production database. To use an installed Edge
@@ -293,10 +309,16 @@ as UTC midnight without changing the intended calendar date.
 `return-schedule-2026-12-v1` applies the revised dates once to known unfinished
 seeds and missed radar entries with their import marker. The three unchanged
 architecture/capstone defaults shift to follow prerequisites and the optional
-January 1 code-review lab moves out of the four-hour review week. Custom work,
+January 1 code-review lab moves out of the holiday week. Custom work,
 later personal dates, blocked or completed items, progress, notes, evidence and
 learning history are preserved. Subsequent starts still import new radar titles
 without rewriting existing ones.
+
+`architect-lab-week-2026-12-v1` moves only the three named reviews still
+on their original December dates, with their original radar provenance,
+unstarted status, zero progress and no evidence. `LearningRadarCatalog`
+loads guided steps from the published JSON by normalized lab title, outside
+editable notes. Use HTTPS references and public material only.
 
 To include PostgreSQL coverage locally, point the tests at a disposable server:
 

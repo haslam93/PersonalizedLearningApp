@@ -70,7 +70,7 @@
                     @foreach (var goal in OrderedGoals)
                     {
                         var catalogItem = CertificationCatalog.FindForGoal(goal);
-                        <MudItem xs="12" md="6">
+                        <MudItem xs="12" md="6" @key="goal.Id">
                             <MudPaper Class="certification-goal-card" Elevation="0">
                                 <MudStack Spacing="2">
                                     <MudStack Row="true" Wrap="Wrap.Wrap" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start">
@@ -103,18 +103,10 @@
                                                 </MudButton>
                                             }
                                         }
-                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit" OnClick="@(() => BeginEdit(goal))">
-                                            Update progress
+                                        <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit" OnClick="@(() => BeginEdit(goal))">
+                                            Edit goal
                                         </MudButton>
-                                        @if (goal.Status != UpskillTracker.Models.TrackerStatus.Completed)
-                                        {
-                                            <MudButton Variant="Variant.Filled"
-                                                       Color="Color.Success"
-                                                       StartIcon="@Icons.Material.Filled.CheckCircle"
-                                                       OnClick="@(() => CompleteGoalAsync(goal))">
-                                                Mark complete
-                                            </MudButton>
-                                        }
+                                        <TrainingCardActions Item="goal" Disabled="@(editingGoal?.Id == goal.Id)" OnChanged="LoadAsync" />
                                     </MudStack>
                                 </MudStack>
                             </MudPaper>
@@ -365,24 +357,6 @@
             Snackbar.Add("Certification goal saved.", Severity.Success);
             editingGoal = null;
             editingTargetDate = null;
-            await LoadAsync();
-        }
-        catch (UpskillTracker.Services.TrackerStorageUnavailableException ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Warning);
-        }
-    }
-
-    private async Task CompleteGoalAsync(UpskillTracker.Models.TrainingItem goal)
-    {
-        var completedGoal = goal.Clone();
-        completedGoal.ProgressPercent = 100;
-        completedGoal.Status = UpskillTracker.Models.TrackerStatus.Completed;
-
-        try
-        {
-            await TrackerService.SaveTrainingItemAsync(completedGoal);
-            Snackbar.Add($"{goal.Title} marked complete.", Severity.Success);
             await LoadAsync();
         }
         catch (UpskillTracker.Services.TrackerStorageUnavailableException ex)

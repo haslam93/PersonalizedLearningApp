@@ -905,7 +905,7 @@
       "domain": "Agent Framework",
       "category": "Software supply chain",
       "description": "Two unauthorized releases of the agent-framework Python meta-package (1.26.1 and 1.26.2) were removed from PyPI. The notice excludes .NET packages and Semantic Kernel. Learn how a team can tell which version a past build used.",
-      "targetDate": "2026-12-30",
+      "targetDate": "2027-01-07",
       "lane": "RapidRamp",
       "type": "Learning",
       "estimatedHours": 1,
@@ -1055,7 +1055,7 @@
       "domain": "App Innovation",
       "category": "App Service",
       "description": "App Service finished rolling out the built-in Linux image on December 21. For the December advisory, Node.js 26 needs 26.15.1 or later. Node.js 22 and 24 are outside its scope. Teams that ship their own runtimes own the update.",
-      "targetDate": "2026-12-30",
+      "targetDate": "2027-01-08",
       "lane": "RapidRamp",
       "type": "Learning",
       "estimatedHours": 0.5,
@@ -1100,7 +1100,7 @@
       "domain": "GitHub Copilot",
       "category": "Model lifecycle",
       "description": "GitHub retired several Copilot models on December 14 and 18. The October radar suggested Gemini 4 Argon, but GitHub now recommends Gemini 4 Carbon. Check availability and policy before choosing a replacement.",
-      "targetDate": "2026-12-31",
+      "targetDate": "2027-01-12",
       "lane": "RapidRamp",
       "type": "Learning",
       "estimatedHours": 0.5,
@@ -1169,6 +1169,299 @@
       "source": "Microsoft Learn",
       "notes": "First 15 minutes: sketch an allow rule for two fictional security groups and one workspace. Done when: a decision table covers membership overlap, scope, a denied operation, an exception and rollback. Prerequisites: none. Model the policy without changing tenant settings.",
       "addedOn": "2026-12-28"
+    },
+    {
+      "title": "Stream live bike availability into Fabric Eventhouse",
+      "domain": "Microsoft Fabric",
+      "category": "Dispatch app 1 of 3",
+      "description": "A bike operator needs to know where to send a van. Build the live shortlist in KQL before you let a model explain it.",
+      "targetDate": "2026-12-29",
+      "lane": "RapidRamp",
+      "type": "Lab",
+      "estimatedHours": 1,
+      "priority": 5,
+      "link": "https://learn.microsoft.com/en-us/fabric/real-time-intelligence/tutorial-2-get-real-time-events",
+      "source": "Microsoft Learn: Real-Time Intelligence",
+      "addedOn": "2026-12-29",
+      "notes": "First 15 minutes: open an approved Fabric sandbox, create an Eventhouse and start the Bicycle rentals sample in Real-Time hub. Watch two messages arrive. Done when: your saved query proves that a refilled station drops out and a stale reading cannot trigger dispatch. Prerequisites: an existing capacity-backed lab workspace with Contributor access. Use synthetic events only.",
+      "guide": {
+        "setup": "Use an existing capacity-backed workspace where you can create lab items. Get approval for capacity usage and set a stop time. No capacity? Rehearse the fixture in an approved KQL editor and keep the live stream step open.",
+        "steps": [
+          {
+            "title": "Agree on what counts as urgent",
+            "instructions": "The operator wants up to five stations with two bikes or fewer, using only the latest observation per station. Treat anything older than two minutes as unknown. Use these four synthetic observations to specify the result before connecting a stream.",
+            "code": "let RawData = datatable(BikepointID:string, No_Bikes:long, ageSeconds:long)\n[\"A\", 0, 80, \"A\", 7, 15, \"B\", 2, 30, \"C\", 0, 180]\n| extend Timestamp = now() - 1s * ageSeconds;",
+            "reference": "https://learn.microsoft.com/en-us/fabric/real-time-intelligence/tutorial-1-resources"
+          },
+          {
+            "title": "Connect the Eventstream",
+            "instructions": "In Real-Time hub choose Add data, then Bicycle rentals. Open the eventstream in Edit mode. In Manage fields keep all fields and add SYSTEM.Timestamp() as Timestamp. Send JSON through Event processing before ingestion to the Eventhouse KQL database and a new RawData table. Publish. Confirm BikepointID, No_Bikes and Timestamp types against the preview.",
+            "reference": "https://learn.microsoft.com/en-us/fabric/real-time-intelligence/tutorial-2-get-real-time-events"
+          },
+          {
+            "title": "Rank the latest reading, not the lowest ever",
+            "instructions": "Paste the fixture and this query together into a KQL queryset. Expect B first, C flagged stale and no A. Move the bike filter above arg_max and explain the false alarm. Restore it, remove the fixture and save the query against the live table. Only fresh rows are eligible for a briefing.",
+            "code": "let maxBikes = long(2);\nRawData\n| where Timestamp between (ago(15m) .. now())\n| where isnotempty(BikepointID)\n| summarize arg_max(Timestamp, No_Bikes) by BikepointID\n| where No_Bikes >= 0 and No_Bikes <= maxBikes\n| project station = tostring(BikepointID), bikes = No_Bikes,\n          asOf = Timestamp, fresh = Timestamp >= ago(2m)\n| order by fresh desc, bikes asc, station asc\n| take 5",
+            "reference": "https://learn.microsoft.com/en-us/fabric/real-time-intelligence/tutorial-5-query-data"
+          },
+          {
+            "title": "Measure the gap",
+            "instructions": "Run the heartbeat below alongside the shortlist. Distinguish no low stations from no recent data. Record three successive clock differences. The sample timestamp describes stream time, not when a sensor took a reading. For real devices, specify an event timestamp, sequence number and tie-break rule. Stop the lab stream between sessions.",
+            "code": "RawData\n| where Timestamp > ago(15m)\n| summarize rows = count(), latest = max(Timestamp)\n| extend ageSeconds = datetime_diff('second', now(), latest)"
+          }
+        ],
+        "customerQuestion": "Would you still query raw events at 500 concurrent viewers? Explain when a materialized latest-state view earns its extra cost, and which freshness measurement you would contract for."
+      }
+    },
+    {
+      "title": "Build a Fabric app that briefs dispatchers with Foundry",
+      "domain": "Microsoft Foundry",
+      "category": "Dispatch app 2 of 3",
+      "description": "Turn the Eventhouse shortlist into a working Fabric app. KQL decides which stations qualify. A Foundry model drafts a handoff only when the dispatcher asks.",
+      "targetDate": "2026-12-30",
+      "lane": "RapidRamp",
+      "type": "Lab",
+      "estimatedHours": 1.5,
+      "priority": 5,
+      "link": "https://learn.microsoft.com/en-us/fabric/apps/eventhouse-connector",
+      "source": "Microsoft Ignite 2026 and Microsoft Learn: Fabric Apps",
+      "addedOn": "2026-12-29",
+      "notes": "First 15 minutes: restart the sample stream, scaffold a Rayfin app and check that your CLI lists the Eventhouse connector. Sketch the identities at both service calls. Done when: a signed-in viewer can refresh real data and request one verified briefing, with counts and timestamps still visible if the model is off. Prerequisites: lab 1, approved Fabric Apps access and an existing compatible Azure OpenAI deployment in Foundry.",
+      "guide": {
+        "setup": "Use the lab 1 sandbox, Node.js 20+, npm, Functions Core Tools v4 and an approved Azure OpenAI deployment supporting Responses and structured output. Confirm tenant settings and spend limits. If a capability is unavailable, use a clearly labeled fixture for development, not as proof of a live integration.",
+        "steps": [
+          {
+            "title": "Separate the Ignite announcement from the dependency",
+            "instructions": "Ignite 2026 announced general availability for Rayfin and Fabric apps. The Eventhouse connector is still preview. Confirm the workspace, app creation permission and preview policy before starting. Keep the generated Fabric sign-in flow. Document a read-only dashboard fallback if preview is not acceptable.",
+            "code": "npm create @microsoft/rayfin@latest dispatch\ncd dispatch\nnpx rayfin connector types --json\nnpm run pack:add -- connectors\nnpx rayfin functions init",
+            "reference": "https://news.microsoft.com/events/ignite/2026/book-of-news/"
+          },
+          {
+            "title": "Expose two saved queries, never a KQL editor",
+            "instructions": "Follow the connector walkthrough with the KQL database item ID, not the parent Eventhouse. Name the connector telemetry, enable only executeQuery and install the exact package versions printed. In rayfin.yml save the shortlist as lowStations. Replace its first line with declare query_parameters(maxBikes:long); and declare maxBikes as long in the parameters map. Save the heartbeat as streamHealth. Keep the generated URI and database.",
+            "reference": "https://learn.microsoft.com/en-us/fabric/apps/eventhouse-connector"
+          },
+          {
+            "title": "Render evidence before prose",
+            "instructions": "Use the template client and import toQueryResult from @microsoft/rayfin-connector-eventhouse. On refresh run both saved queries. Handle rejected calls and error results, then map columns by name. Show station, bikes, UTC time and freshness. Suppress briefing on stale heartbeat, missing rows or error. Expire results after two minutes even if the page stays open.",
+            "code": "const clientRequestId = `KPC.rayfin_eventhouse_v1;${crypto.randomUUID()}`;\nconst response = await client.connectors.telemetry.executeQuery({\n  queryId: 'lowStations', parameters: { maxBikes: 2 }, clientRequestId\n});\nconst result = toQueryResult(response, { clientRequestId });\nif (result.status === 'error') throw new Error('Shortlist unavailable');\nconst tables = result.tables;",
+            "reference": "https://learn.microsoft.com/en-us/fabric/apps/connectors"
+          },
+          {
+            "title": "Call Foundry from a Rayfin Function",
+            "instructions": "Register brief in the generated Functions package. Set services.functions.auth.type to application. Declare RayfinContext<Record<string, never>, AudienceType.AzureAI> and use the platform-provided AzureAI audience on the server only. Verify the deployed item owner's inference access, for example Cognitive Services OpenAI User on the approved resource. A local run uses the builder's identity and proves nothing about deployed access. Accept only a bounded synthetic row, never free-form prompts, endpoints or credentials.",
+            "reference": "https://learn.microsoft.com/en-us/fabric/apps/functions-connect-external-resources"
+          },
+          {
+            "title": "Constrain the answer and compare it with the table",
+            "instructions": "Use the server-configured deployment name and POST to its Azure OpenAI /openai/v1/responses endpoint. The sample is the request body, not a new deployment. Parse completed output only. Require an exact station match. Render counts and times from the table, never from model prose. Refusals, extra claims and mismatches leave the table intact. Browser-supplied rows are untrusted demo inputs: no dispatch writes. Production decisions require authoritative server-side data.",
+            "code": "const body = {\n  model: deployment, store: false,\n  instructions: 'Echo the station ID. Draft one short dispatcher handoff. Do not invent causes, quantities or routes.',\n  input: JSON.stringify({ station, bikes, asOf }),\n  text: { format: {\n    type: 'json_schema', name: 'handoff', strict: true,\n    schema: { type: 'object', additionalProperties: false,\n      properties: { station: { type: 'string' }, brief: { type: 'string' } },\n      required: ['station', 'brief'] }\n  }}\n};",
+            "reference": "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/structured-outputs"
+          },
+          {
+            "title": "Deploy to the lab workspace and record a handoff",
+            "instructions": "Call the generated typed function from a Brief button, not from polling. Disable it during requests. On an approved sandbox deployment verify the table changes between refreshes, then save one redacted row, one response and the request duration. Compare the prose to a one-line template using the same facts. Stop the eventstream when finished.",
+            "reference": "https://learn.microsoft.com/en-us/fabric/apps/functions"
+          }
+        ],
+        "customerQuestion": "What decision did the model improve over the template? Show the latency and token cost it added. Name the condition under which you would ship the app without AI."
+      }
+    },
+    {
+      "title": "Prove access boundaries and rehearse a Foundry outage",
+      "domain": "Microsoft Fabric",
+      "category": "Dispatch app 3 of 3",
+      "description": "Take the dispatch app through a customer security review. Demonstrate who can see the data, what survives a model outage and when you would stop a rollout.",
+      "targetDate": "2026-12-31",
+      "lane": "RapidRamp",
+      "type": "Lab",
+      "estimatedHours": 1.5,
+      "priority": 5,
+      "link": "https://learn.microsoft.com/en-us/fabric/apps/connectors",
+      "source": "Microsoft Learn: Fabric app permissions and Foundry observability",
+      "addedOn": "2026-12-29",
+      "notes": "First 15 minutes: predict what the app owner, a viewer without database access and an unshared test user will see. Draw separate arrows for sign-in, Eventhouse and Foundry. Done when: you can demo the access matrix and a safe fallback in five minutes, then defend a go or no-go decision with measured evidence. Prerequisites: lab 2, approved synthetic test users and a local model stub.",
+      "guide": {
+        "setup": "Use only the isolated demo app and approved test identities. No customer records or production access changes. If test users are unavailable, label the matrix unverified and keep the security sign-off open. Use a local stub for failure cases, never interrupt the service.",
+        "steps": [
+          {
+            "title": "Compare expected and observed permissions",
+            "instructions": "With the sandbox owner, verify effective access including inherited workspace roles. Test a shared viewer without source grants and a second user without app access. The viewer can see the approved shared result; the unshared user should not enter the app. Record observed outcomes and stop on any mismatch. Keep sign-in, permission to invoke a function and permission to call a model separate in the diagram.",
+            "reference": "https://learn.microsoft.com/en-us/fabric/apps/share-app"
+          },
+          {
+            "title": "Answer the customer who needs per-region isolation",
+            "instructions": "The preview Eventhouse connector runs saved queries as the app owner. Source row-level security evaluates that identity. A region parameter or a hidden UI field cannot isolate users. Review every returned column as visible to every permitted viewer. Reject this connector for per-viewer isolation. Draw an alternative using a delegated SQL connector with source policies, or a separately authorized API with no direct owner-scoped client path.",
+            "reference": "https://learn.microsoft.com/en-us/fabric/apps/connectors"
+          },
+          {
+            "title": "Make the fallback executable",
+            "instructions": "Run this JavaScript fixture locally, then replace decide with your own app logic. Check access and data age before inference. For fresh rows, simulate timeout, throttling, a refusal and the wrong station with the stub. Keep verified rows, clear prior prose and show the reason. Never treat a filter or output schema as authorization.",
+            "code": "function decide(allowed, age, answer) {\n  if (!allowed) return 'deny';\n  if (!Number.isFinite(age) || age < 0 || age > 120) return 'unknown';\n  return answer === 'B' ? 'brief' : 'table';\n}\nfor (const [allowed, age, answer, expected] of [\n  [false, 30, 'B', 'deny'], [true, 121, 'B', 'unknown'],\n  [true, null, null, 'unknown'], [true, 30, null, 'table'],\n  [true, 30, 'A', 'table'], [true, 120, 'B', 'brief']\n]) {\n  if (decide(allowed, age, answer) !== expected) throw Error(expected);\n}",
+            "reference": "https://learn.microsoft.com/en-us/azure/foundry/guardrails/guardrails-overview"
+          },
+          {
+            "title": "Put numbers behind the decision",
+            "instructions": "Compare the template and the model on ten labeled synthetic rows. Record supported facts, unsupported claims, latency, fallback reason and token usage by request ID, not raw prompts or identity data. Calculate total token cost per accepted brief and report Fabric usage separately. Time 20 stubbed requests and take the 19th sorted duration for nearest-rank p95. Label stub and live measurements separately. Require zero forbidden disclosures and zero stale recommendations. Treat this as a smoke test, not an SLA.",
+            "reference": "https://learn.microsoft.com/en-us/azure/foundry/concepts/observability"
+          },
+          {
+            "title": "Run the five-minute customer demo",
+            "instructions": "Spend one minute on the business decision, two on fresh, stale and model-off views, one on identities and one on cost and rollback. Save a one-page decision record with the preview constraint, risks, owner and a switch back to table-only mode. Stop ingestion, remove lab-only shares and delete only the disposable items you created. Check capacity usage with the workspace owner.",
+            "reference": "https://learn.microsoft.com/en-us/fabric/apps/pricing"
+          }
+        ],
+        "customerQuestion": "The customer forbids preview dependencies and wants region-level isolation. Which parts can you keep, what must change, and what evidence would you require before saying yes?"
+      }
+    },
+    {
+      "title": "Test invoice accuracy and residency in Content Understanding",
+      "domain": "Microsoft Foundry",
+      "category": "Content Understanding",
+      "description": "A finance team can process invoices in an approved data zone but cannot send them worldwide. Prove which configuration meets that requirement and when to route a document to a person.",
+      "targetDate": "2027-01-02",
+      "lane": "RapidRamp",
+      "type": "Lab",
+      "estimatedHours": 1,
+      "priority": 5,
+      "link": "https://devblogs.microsoft.com/foundry/trusted-agents-need-trusted-content-whats-new-in-azure-document-intelligence-and-content-understanding/",
+      "source": "Microsoft Foundry Blog: Ignite 2026 recap, December 11",
+      "addedOn": "2026-12-29",
+      "notes": "First 15 minutes: make three fictional one-page repair invoices. Include a normal invoice, one with a deposit and one missing its total. Write the expected fields before extraction. Done when: your comparison names the processing boundary, shows a grounded amount and routes the ambiguous invoice to review with a cost per accepted invoice. Prerequisites: approved Foundry resource with Content Understanding and model defaults already configured.",
+      "guide": {
+        "setup": "Use an approved resource in a supported region and existing model deployments. Use only invented PDFs. Check the spend limit before analysis. If access is missing, score the fixture locally and mark region and cost verification pending. Do not enable automatic model deployment.",
+        "steps": [
+          {
+            "title": "Set the production baseline",
+            "instructions": "At Ignite 2026, data zone and global processing reached general availability. The unified prebuilt experience, agentic mode and Advanced Contextualization were still preview. Pin the GA Content Understanding API (2025-11-01). Use an invoice analyzer supported on that version. Map its fields into this expected-value table. A deposit changes amount due, not the invoice total.",
+            "code": "ID     Subtotal  Tax  Deposit  Invoice total  Amount due\nD-01     100.00    8     0.00         108.00      108.00\nD-02     100.00    8    30.00         108.00       78.00\nD-03      40.00    4     0.00        missing       44.00",
+            "reference": "https://learn.microsoft.com/en-us/azure/ai-services/content-understanding/concepts/prebuilt-analyzers"
+          },
+          {
+            "title": "Separate storage, analysis and model inference",
+            "instructions": "Record the resource region, allowed processing geography or zone, and the deployment type of each model used. Confirm all three with the customer's data owner. Regional storage alone is not a promise of regional inference. For a geography-only customer do not silently substitute dataZone or global. Document why global is ruled out for this scenario.",
+            "reference": "https://learn.microsoft.com/en-us/azure/ai-services/content-understanding/language-region-support"
+          },
+          {
+            "title": "Submit a bounded comparison",
+            "instructions": "Use the resource endpoint, not a Foundry project URL. Replace the analyzer ID with the GA analyzer you verified. Submit one PDF at a time with approved Entra authentication. Set processingLocation explicitly: the GA Analyze Binary API documents global as the default. Follow Operation-Location to terminal status with a time limit. Compare geography with dataZone only where both are supported and approved. Record elapsed time and model usage, not document bodies.",
+            "code": "POST {endpoint}/contentunderstanding/analyzers/{analyzerId}:analyzeBinary?api-version=2025-11-01&processingLocation=dataZone\nContent-Type: application/octet-stream\n\n<one synthetic PDF as bytes>",
+            "reference": "https://learn.microsoft.com/en-us/rest/api/contentunderstanding/content-analyzers/analyze-binary?view=rest-contentunderstanding-2025-11-01"
+          },
+          {
+            "title": "Verify provenance, not just valid JSON",
+            "instructions": "Compare ID, invoice total and amount due with the labels. Inspect source locations and field confidence where available. Check subtotal plus tax against the printed total, then subtract the deposit. Route missing, ungrounded or inconsistent totals for human review even at high confidence. An inferred 44.00 on D-03 is not a printed total. Count false accepts separately from fields missed.",
+            "code": "Offline example: ID | extracted total | source label | amount due\nD-01 | 108.00 | Invoice total | 108.00\nD-02 |  78.00 | Amount due    |  78.00\nD-03 |  44.00 | none          |  44.00\nCheck: 7 of 9 fields match. Only D-01 can pass without review.",
+            "reference": "https://learn.microsoft.com/en-us/azure/ai-services/content-understanding/document/analyzer-improvement"
+          },
+          {
+            "title": "Make a recommendation the CFO can challenge",
+            "instructions": "Divide extraction, contextualization, model and human review costs by correctly accepted invoices. Report no yield if the denominator is zero. Compare with the existing Document Intelligence baseline if available. Explain why three examples cannot calibrate a confidence threshold. Remove disposable samples and lab outputs according to policy.",
+            "reference": "https://learn.microsoft.com/en-us/azure/ai-services/content-understanding/pricing-explainer"
+          }
+        ],
+        "customerQuestion": "Which processing boundaries can you prove from configuration rather than timing? If the incumbent analyzer passes the same controls at lower cost, what justifies a migration?"
+      }
+    },
+    {
+      "title": "Switch model backends behind one APIM contract",
+      "domain": "API Management",
+      "category": "Unified Model API",
+      "description": "Give the dispatch team a stable model alias. Switch the backend without changing the caller, enforce a token budget and prove how the app behaves when a limit is reached.",
+      "targetDate": "2027-01-02",
+      "lane": "RapidRamp",
+      "type": "Lab",
+      "estimatedHours": 1,
+      "priority": 5,
+      "link": "https://learn.microsoft.com/en-us/azure/api-management/unified-model-api",
+      "source": "Microsoft Learn: Azure API Management",
+      "addedOn": "2026-12-29",
+      "notes": "First 15 minutes: draw the client and backend contracts. Translate a synthetic dispatcher handoff from Responses to Chat Completions and mark every field that changes. Done when: two approved backends accept the same alias, the rollback works and your evidence distinguishes rate, quota and authorization failures. Prerequisites: an existing APIM v2 sandbox and two approved deployments, or local stubs for contract rehearsal.",
+      "guide": {
+        "setup": "Use a disposable API in an existing v2 sandbox with approved models, managed identity and a small spend allowance. Do not change a shared gateway. With only stubs, test your client contract and leave gateway enforcement unverified.",
+        "steps": [
+          {
+            "title": "Choose the right product",
+            "instructions": "Ignite 2026 announced the Unified Model API as GA on APIM v2 tiers. Standalone Azure AI Gateway is a separate GA service, not a new name for every APIM instance. Decide whether this customer needs AI-specific governance or already runs business APIs, policies and developer onboarding through APIM.",
+            "reference": "https://techcommunity.microsoft.com/blog/integrationsonazureblog/whats-new-in-azure-api-management-at-microsoft-ignite-2026/4574194"
+          },
+          {
+            "title": "Publish an alias in the sandbox",
+            "instructions": "In APIM go to APIs, Models, Add, Unified model API. Use a unique lab path. Select the Azure backend's API format, an approved endpoint and the gateway's authorized managed identity. Require client authentication separately. Use dispatch-brief as the alias. Check the generated models listing and policy before sending a single synthetic request.",
+            "reference": "https://learn.microsoft.com/en-us/azure/api-management/unified-model-api"
+          },
+          {
+            "title": "Write a separate client adapter",
+            "instructions": "The unified endpoint accepts OpenAI Chat Completions, not the Responses body from the dispatch lab. Send this body to the lab path's /chat/completions operation. Read choices[0].message.content instead of Responses output. Keep numbers and dispatch decisions outside the model. Check unsupported parameters, structured output, refusals and completion status before offering parity.",
+            "code": "{\n  \"model\": \"dispatch-brief\",\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"Summarize the supplied row only.\"},\n    {\"role\": \"user\", \"content\": \"Station B: two bikes, observed 30 seconds ago.\"}\n  ],\n  \"stream\": false\n}"
+          },
+          {
+            "title": "Separate throughput from spend",
+            "instructions": "Under Manage token consumption, use llm-token-limit with a scoped counter based on a verified subscriber, not a caller-supplied label. Use llm-emit-token-metric with approved telemetry, without prompt bodies. Test a tiny rate and quota separately with a few bounded calls. Expect 429 for the rate and 403 for quota exhaustion. Check the policy reason before interpreting a 403. Respect retry timing for throttling, never retry an exhausted quota and avoid caching live availability. Concurrent calls can overshoot: this is not a hard currency cap.",
+            "code": "Offline client test cases (mock status, reason -> behavior)\n200, {choices:[{message:{content:'Station B has two bikes.'}}]} -> display after validation\n200, {choices:[]}     -> table only\n429, rate limit       -> table, respect Retry-After\n403, quota exhausted  -> table, contact budget owner\n403, unauthorized     -> stop, no model fallback",
+            "reference": "https://learn.microsoft.com/en-us/azure/api-management/llm-token-limit-policy"
+          },
+          {
+            "title": "Prove reversibility",
+            "instructions": "Point the alias at the second approved backend and repeat the unchanged request. Compare deployment ID, latency, token counts and supported facts, not just HTTP 200. Restore the first target and verify. Explain when a different backend would breach residency or quality policy and must not be used for failover. Retain a redacted before/after table and remove the lab API and any lab-only policies.",
+            "reference": "https://learn.microsoft.com/en-us/azure/ai-gateway/compare-api-management-service"
+          }
+        ],
+        "customerQuestion": "The customer already has APIM for 80 APIs. What would justify a second gateway? Draw where identity, quotas, telemetry and ownership would live without double enforcement."
+      }
+    },
+    {
+      "title": "Compare Copilot review, GitHub AI Scan and Microsoft Perception",
+      "domain": "GitHub",
+      "category": "Security governance and cost",
+      "description": "Run a code-quality review and price a security pilot. Explain which evidence belongs to the developer, the security team and the person approving the release.",
+      "targetDate": "2027-01-03",
+      "lane": "RapidRamp",
+      "type": "Lab",
+      "estimatedHours": 1,
+      "priority": 5,
+      "link": "https://docs.github.com/en/billing/concepts/product-billing/github-advanced-security",
+      "source": "GitHub Docs and Microsoft Security",
+      "addedOn": "2026-12-29",
+      "notes": "First 15 minutes: in a scratch PR, change a display label and add a test for the two-minute freshness boundary. Write your own review before comparing it with Copilot. Done when: you can separate a review comment, a code check, an AI Scan result and a security operations decision, with a defensible monthly cost example. Prerequisites: synthetic changes or a paper exercise. No Perception tenant or new paid features required.",
+      "guide": {
+        "setup": "Use an approved non-customer training repository only. No access? Review the sample diff on paper and use the illustrative usage ledger below. Do not enable paid features, send private code to new services or change organization policies for this exercise.",
+        "steps": [
+          {
+            "title": "Compare review feedback with a test",
+            "instructions": "The product rule is fresh through 120 seconds. Predict outcomes at 119, 120 and 121. If entitled and within budget, request one Copilot review on a synthetic quality-only PR. Compare each comment with your tests and note missed requirements and unnecessary suggestions. Keep human approval. Copilot reviews are comments by default, not proof that required checks passed.",
+            "code": "- const label = ageSeconds <= 120 ? 'Live' : 'Stale';\n+ const label = ageSeconds < 120 ? 'Current' : 'Stale';",
+            "reference": "https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/copilot-code-review"
+          },
+          {
+            "title": "Separate code review from security assurance",
+            "instructions": "Copilot code review comments on proposed changes. CodeQL uses static analysis; GitHub Code Security AI Scan uses model-based analysis for pull requests or repository backlog. They are different sources of evidence. Use an existing approved report or this mock record: tests passed, review comment open, static check complete, AI Scan not run. Record scope, revision, owner, required check and the release decision. Not run is not a clean result. Route an unresolved required check to its owner.",
+            "reference": "https://docs.github.com/en/billing/concepts/product-billing/github-advanced-security"
+          },
+          {
+            "title": "Price seats separately from usage",
+            "instructions": "For a private organization pilot, deduplicate eligible active committers across enabled repositories over the trailing 90 days. GitHub Code Security lists at US$30 per active committer per month. Suppose two repositories have 8 and 5 committers with 3 in common: 10 unique people, or $300 monthly before contract adjustments. Do not add a second license for someone already covered. Standard public-repository code scanning and metered AI Scan have different billing rules.",
+            "reference": "https://github.com/security/plans"
+          },
+          {
+            "title": "Reconcile a sample bill",
+            "instructions": "AI Scan and agentic autofix use Code Security AI credits, even on public repos. Classic Copilot Autofix does not. Eligible included credits apply first. Copilot review has its own billing attribution and can also use Actions minutes. Do not double-count a shared allowance. At US$0.01 per metered AI credit, price these example monthly credits after allowances, not fixed prices per review or scan. Replace with approved usage reports and verify the payer, hard budget and stop condition before a pilot.",
+            "code": "10 Code Security committers x $30       = $300\n1,200 metered Code Security credits      =  $12\n  300 metered Copilot review credits     =   $3\nIllustrative monthly subtotal (USD)      = $315\nAdd applicable runner overage and plan fees separately.",
+            "reference": "https://docs.github.com/en/copilot/concepts/billing-and-usage/organizations-and-enterprises/billing"
+          },
+          {
+            "title": "Rehearse the SOC handoff without a tenant",
+            "instructions": "Microsoft Perception coordinates security operations, not GitHub PR approval. Use the public overview to storyboard a synthetic alert: evidence received, triage recommendation, human decision, approved remediation and audit record. Define one action that must wait for approval. Compare time to decision with manual review. Perception is separately consumption-priced via pay-as-you-go or AI Flex. Request an authorized estimator and budget owner rather than quoting a per-seat rate.",
+            "reference": "https://www.microsoft.com/en-us/security/business/microsoft-perception-agentic-system"
+          },
+          {
+            "title": "Defend the pilot recommendation",
+            "instructions": "Check the GitHub billing account for repository ownership, product entitlement, applicable AI credit allowances and Actions usage. A managed user's personal namespace is not eligible for AI Scan. Keep pilot approval independent of budget availability. Show an engineering leader review usefulness and an operations leader human sign-off rate. Close the disposable PR without merging.",
+            "reference": "https://github.blog/changelog/2026-06-01-updates-to-github-copilot-billing-and-plans/"
+          }
+        ],
+        "customerQuestion": "A CTO says, 'We already pay for Copilot. Why pay for Code Security or Perception?' Answer with the distinct controls, a sample monthly bill and an outcome that would make you stop the pilot."
+      }
     }
   ]
 }

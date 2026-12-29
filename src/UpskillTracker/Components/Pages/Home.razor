@@ -60,7 +60,7 @@
 
 	private static readonly string[] TabKeys = ["dashboard", "products", "plan", "certifications", "timeline", "history", "tools", "resources", "videos", "notes", "copilot"];
 	private string? appliedView;
-	private bool urgentOnly;
+	private string? appliedFocus;
 	private readonly UpskillTracker.Models.LearningStudioSession learningSession = new();
 	private int activeTabIndex;
 	private int planNavigationToken;
@@ -71,11 +71,16 @@
 	protected override void OnParametersSet()
 	{
 		var view = RequestedView?.ToLowerInvariant() ?? "dashboard";
-		var urgent = view == "plan" && RequestedFocus == "urgent";
-		if (urgentOnly != urgent)
+		var focus = view == "plan" && RequestedFocus is "urgent" or "labs" ? RequestedFocus : null;
+		if (appliedFocus != focus)
 		{
-			urgentOnly = urgent;
-			planNavigationRequest = new(urgent ? "Urgent reviews" : "Do next");
+			appliedFocus = focus;
+			planNavigationRequest = new(focus switch
+			{
+				"urgent" => "Urgent reviews",
+				"labs" => "Guided labs",
+				_ => "Do next"
+			});
 			planNavigationToken++;
 		}
 		if (appliedView != view)
@@ -101,13 +106,18 @@
 
 	private void SyncPlanFocus(string filter)
 	{
-		var urgent = filter == "Urgent reviews";
-		if (urgentOnly == urgent) return;
+		var focus = filter switch
+		{
+			"Urgent reviews" => "urgent",
+			"Guided labs" => "labs",
+			_ => null
+		};
+		if (appliedFocus == focus) return;
 
 		// The planner already applied this filter; don't reset its other inputs on the URL update.
-		urgentOnly = urgent;
+		appliedFocus = focus;
 		planNavigationRequest = new(filter);
-		Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("focus", urgent ? "urgent" : null), replace: true);
+		Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("focus", focus), replace: true);
 	}
 
 	private Task NavigateToPlanAsync(UpskillTracker.Models.PlanNavigationRequest request)

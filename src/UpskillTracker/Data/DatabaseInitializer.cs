@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +15,7 @@ public static class DatabaseInitializer
     private const string PlanExpansionMetadataKey = "fabric-databricks-certifications-plan-v1";
     private const string LearningPlanRefreshMetadataKey = "fabric-opentext-events-priorities-v2";
     private const string ReturnScheduleMetadataKey = "return-schedule-2026-12-v1";
+    private const string LabWeekMetadataKey = "architect-lab-week-2026-12-v1";
     private const string KarpathyLearningPlanMetadataKey = "karpathy-llm-learning-plan-v1";
     private const string LearningHistoryBackfillMetadataKey = "learning-history-backfill-v1";
     private static readonly HashSet<string> SeedNoteTitles = new(StringComparer.OrdinalIgnoreCase)
@@ -58,7 +57,7 @@ public static class DatabaseInitializer
             await EnsurePlanTrainingItemsAsync(db, PlanExpansionMetadataKey, GetPlanExpansionTrainingItems());
             await EnsureLearningPlanRefreshAsync(db);
             await EnsurePlanTrainingItemsAsync(db, KarpathyLearningPlanMetadataKey, GetKarpathyTrainingItems());
-            await ImportLearningRadarItemsAsync(db, environment, logger);
+            await ImportLearningRadarItemsAsync(db, scope.ServiceProvider.GetRequiredService<LearningRadarCatalog>().Items, logger);
 
             await EnsureSeedResourcesAsync(db);
             await EnsureSeedVideoChannelsAsync(db);
@@ -314,7 +313,7 @@ public static class DatabaseInitializer
         });
     }
 
-    // Keep the first week to four hours without moving other future or personal dates.
+    // Move only the originally scheduled holiday review, not other future or personal dates.
     private static bool IsOriginalHolidayReview(TrainingItem item)
         => TrainingPlanPrioritizer.IsNiceToHave(item) && item.TargetDate.Date == UtcDate(2027, 1, 1) &&
             item.Title.Equals("Explore Copilot Code Review with Agent Skills and MCP (GA)", StringComparison.OrdinalIgnoreCase);
@@ -1896,45 +1895,50 @@ public static class DatabaseInitializer
         ];
     }
 
-    private static readonly JsonSerializerOptions LearningRadarJsonOptions = new()
+    private static async Task EnsureLabWeekAsync(TrackerDbContext db, IReadOnlyList<LearningRadarItem> radar)
     {
-        PropertyNameCaseInsensitive = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true
-    };
-
-    private static async Task ImportLearningRadarItemsAsync(TrackerDbContext db, IWebHostEnvironment environment, ILogger logger)
-    {
-        var candidatePaths = new[]
+        if (await db.AppMetadataEntries.AnyAsync(entry => entry.Key == LabWeekMetadataKey))
         {
-            Path.Combine(environment.ContentRootPath, "Data", "SeedData", "learning-radar.json"),
-            Path.Combine(AppContext.BaseDirectory, "Data", "SeedData", "learning-radar.json")
+            return;
+        }
+
+        var previousDates = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Review the Agent Framework Python package incident"] = UtcDate(2026, 12, 30),
+            ["Check the Node.js 26 patch for App Service"] = UtcDate(2026, 12, 30),
+            ["Replace retired Copilot models in workflow plans"] = UtcDate(2026, 12, 31)
         };
+        var now = DateTime.UtcNow;
+        var candidates = await db.TrainingItems.Where(item =>
+            item.Status == TrackerStatus.NotStarted && item.ProgressPercent == 0 && !item.ProjectDriven &&
+            item.Lane == LearningLane.RapidRamp && item.Priority == 4 && item.Type == TrainingItemType.Learning &&
+            item.Evidence == "").ToListAsync();
+        foreach (var item in candidates)
+        {
+            if (!previousDates.TryGetValue(item.Title, out var oldDate) || item.TargetDate.Date != oldDate) continue;
+            var seed = radar.FirstOrDefault(entry => item.Title.Equals(entry.Title, StringComparison.OrdinalIgnoreCase));
+            if (seed is null || !item.Notes.Contains($"Added by learning radar on {seed.AddedOn}.", StringComparison.Ordinal) ||
+                !item.Notes.Contains($"Link: {seed.Link}", StringComparison.Ordinal)) continue;
 
-        var path = candidatePaths.FirstOrDefault(File.Exists);
-        if (path is null)
+            item.TargetDate = ParseDateOrDefault(seed.TargetDate, oldDate);
+            item.UpdatedUtc = now;
+        }
+
+        db.AppMetadataEntries.Add(new AppMetadataEntry
+        {
+            Key = LabWeekMetadataKey, Value = $"Applied:{now:O}", UpdatedUtc = now
+        });
+    }
+
+    private static async Task ImportLearningRadarItemsAsync(TrackerDbContext db, IReadOnlyList<LearningRadarItem> radar, ILogger logger)
+    {
+        if (radar.Count == 0)
         {
             return;
         }
 
-        LearningRadarDocument? document;
-        try
-        {
-            await using var stream = File.OpenRead(path);
-            document = await JsonSerializer.DeserializeAsync<LearningRadarDocument>(stream, LearningRadarJsonOptions);
-        }
-        catch (JsonException ex)
-        {
-            logger.LogWarning(ex, "Skipping learning radar import because {Path} could not be parsed.", path);
-            return;
-        }
-
-        if (document?.Items is not { Count: > 0 })
-        {
-            return;
-        }
-
-        await EnsureReturnScheduleAsync(db, document.Items);
+        await EnsureReturnScheduleAsync(db, radar);
+        await EnsureLabWeekAsync(db, radar);
 
         var existingTitles = (await db.TrainingItems
             .AsNoTracking()
@@ -1948,7 +1952,7 @@ public static class DatabaseInitializer
             .Concat(db.Resources.Local.Select(resource => resource.Url))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var entry in document.Items)
+        foreach (var entry in radar)
         {
             if (string.IsNullOrWhiteSpace(entry.Title))
             {
@@ -2030,26 +2034,4 @@ public static class DatabaseInitializer
         public IReadOnlyList<string> MatchTitles { get; init; } = [];
     }
 
-    private sealed class LearningRadarDocument
-    {
-        [JsonPropertyName("items")]
-        public List<LearningRadarItem> Items { get; set; } = [];
-    }
-
-    private sealed class LearningRadarItem
-    {
-        public string? Title { get; set; }
-        public string? Domain { get; set; }
-        public string? Category { get; set; }
-        public string? Description { get; set; }
-        public string? TargetDate { get; set; }
-        public string? Lane { get; set; }
-        public string? Type { get; set; }
-        public decimal? EstimatedHours { get; set; }
-        public int? Priority { get; set; }
-        public string? Link { get; set; }
-        public string? Source { get; set; }
-        public string? Notes { get; set; }
-        public string? AddedOn { get; set; }
-    }
 }

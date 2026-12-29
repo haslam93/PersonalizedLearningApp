@@ -19,6 +19,8 @@ public partial class AnnouncementFeedService(HttpClient httpClient, IMemoryCache
         new("Azure Updates", "https://www.microsoft.com/releasecommunications/api/v2/azure/rss", AnnouncementStream.MicrosoftOfficial, "Azure platform"),
         new("Microsoft Foundry Blog", "https://devblogs.microsoft.com/foundry/feed/", AnnouncementStream.MicrosoftOfficial, "Azure AI Foundry"),
         new("GitHub Copilot Blog", "https://github.blog/tag/github-copilot/feed/", AnnouncementStream.MicrosoftOfficial, "GitHub Copilot"),
+        new("GitHub Changelog", "https://blog.github.com/changelog/feed/", AnnouncementStream.MicrosoftOfficial, "GitHub"),
+        new("Microsoft Security Blog", "https://www.microsoft.com/en-us/security/blog/feed/", AnnouncementStream.MicrosoftOfficial, "Security"),
         new("Apps on Azure Blog", "https://techcommunity.microsoft.com/t5/s/gxcuf89792/rss/board?board.id=AppsonAzureBlog", AnnouncementStream.MicrosoftOfficial, "App Innovation"),
         new("Azure Integration Services Blog", "https://techcommunity.microsoft.com/t5/s/gxcuf89792/rss/board?board.id=IntegrationsonAzureBlog", AnnouncementStream.MicrosoftOfficial, "Integration Services"),
         new("Microsoft Fabric Blog", "https://community.fabric.microsoft.com/t5/s/rss/board?board.id=fbc_fabricupdatesblogs", AnnouncementStream.MicrosoftOfficial, "Microsoft Fabric"),
@@ -47,6 +49,12 @@ public partial class AnnouncementFeedService(HttpClient httpClient, IMemoryCache
 
     public Task<IReadOnlyList<AnnouncementItem>> RefreshAsync(CancellationToken cancellationToken = default)
         => RefreshAnnouncementsAsync(cancellationToken);
+
+    public static IOrderedEnumerable<AnnouncementItem> OrderForReading(
+        IEnumerable<AnnouncementItem> items, Func<AnnouncementItem, bool> isSeen)
+        => items.OrderBy(isSeen)
+            .ThenByDescending(item => item.ImpactReason is not null)
+            .ThenByDescending(item => item.PublishedUtc);
 
     private async Task<IReadOnlyList<AnnouncementItem>> RefreshAnnouncementsAsync(CancellationToken cancellationToken)
     {
@@ -168,8 +176,9 @@ public partial class AnnouncementFeedService(HttpClient httpClient, IMemoryCache
             return null;
         }
 
+        var normalizedTitle = WebUtility.HtmlDecode(title.Trim());
         var normalizedSummary = NormalizeSummary(summary);
-        var combinedText = string.Join(' ', title, normalizedSummary);
+        var combinedText = string.Join(' ', normalizedTitle, normalizedSummary);
         var topic = ResolveTopic(source, combinedText);
 
         if (string.IsNullOrWhiteSpace(topic))
@@ -180,15 +189,54 @@ public partial class AnnouncementFeedService(HttpClient httpClient, IMemoryCache
         return new AnnouncementItem
         {
             Stream = source.Stream,
-            Title = WebUtility.HtmlDecode(title.Trim()),
+            Title = normalizedTitle,
             Url = uri.AbsoluteUri,
             Summary = normalizedSummary,
             PublishedUtc = published.UtcDateTime,
             Source = source.Name,
             Topic = topic,
+            ImpactReason = ClassifyImpact(source.Stream, normalizedTitle, normalizedSummary),
             SourceUrl = source.FeedUrl
         };
     }
+
+    // Match concrete changes in the visible copy, not a publisher or a broad topic like "security".
+    private static string? ClassifyImpact(AnnouncementStream stream, string title, string summary)
+    {
+        foreach (var clause in string.Concat(title, "\n", summary).ToLowerInvariant()
+                     .Split(['\n', '.', ';', '!', '?'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (NegatedChange().IsMatch(clause)) continue;
+            if (SecurityNotice().IsMatch(clause)) return "Security advisory";
+            if (SupportChange().IsMatch(clause)) return "Support or retirement";
+            if (ContainsAny(clause, "breaking change", "backward incompatible", "backwards incompatible"))
+                return "Breaking change";
+            if (ContainsAny(clause, "action required", "action is required", "must migrate", "migration required", "migrate by", "upgrade by"))
+                return "Action required";
+            if (ContainsAny(clause, "billing change", "changes to billing", "pricing change", "changes to pricing",
+                    "price increase", "billing will default", "now billable", "will be billed", "will start charging"))
+                return "Billing change";
+            if (ContainsAny(clause, "enabled by default", "disabled by default", "default is changing", "new default", "will default to"))
+                return "Default change";
+            if (stream == AnnouncementStream.MicrosoftOfficial && GeneralAvailability().IsMatch(clause) &&
+                ContainsAny(clause, "unified model api", "azure ai gateway", "fabric apps", "rayfin", "fabric iq",
+                    "content understanding", "copilot code review", "github ai scan", "microsoft perception"))
+                return "Generally available";
+        }
+        return null;
+    }
+
+    [GeneratedRegex(@"\b(no(?! longer supported)|not|without|never|won['’]t|isn['’]t|doesn['’]t)\b")]
+    private static partial Regex NegatedChange();
+
+    [GeneratedRegex(@"\b(cve-\d{4}-\d{4,}|security advisory|critical security (update|patch)|emergency security fix)\b")]
+    private static partial Regex SecurityNotice();
+
+    [GeneratedRegex(@"\b(retire[ds]?|retiring|retirement|deprecat(ed|ing|ion)|end[ -]of[ -](life|support)|support (ends|will end)|no longer supported)\b")]
+    private static partial Regex SupportChange();
+
+    [GeneratedRegex(@"\b(generally available|general availability|ga)\b")]
+    private static partial Regex GeneralAvailability();
 
     private static string ResolveTopic(FeedSource source, string combinedText)
     {
@@ -302,6 +350,11 @@ public partial class AnnouncementFeedService(HttpClient httpClient, IMemoryCache
         var decoded = WebUtility.HtmlDecode(summary);
         var withoutMarkup = HtmlRegex().Replace(decoded, " ");
         var normalizedWhitespace = WhitespaceRegex().Replace(withoutMarkup, " ").Trim();
+        var footer = normalizedWhitespace.LastIndexOf(" The post ", StringComparison.OrdinalIgnoreCase);
+        if (footer > 0 && normalizedWhitespace.IndexOf(" appeared first on ", footer, StringComparison.OrdinalIgnoreCase) > footer)
+        {
+            normalizedWhitespace = normalizedWhitespace[..footer];
+        }
         return normalizedWhitespace.Length <= 220
             ? normalizedWhitespace
             : string.Concat(normalizedWhitespace[..217], "...");

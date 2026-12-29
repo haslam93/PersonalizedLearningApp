@@ -34,6 +34,7 @@ builder.Services.AddMudServices();
 builder.Services.AddApplicationInsightsTelemetry();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<DatabaseAvailabilityState>();
+builder.Services.AddSingleton<LearningRadarCatalog>();
 builder.Services.AddScoped<ReadinessService>();
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.SectionName));
 builder.Services.Configure<GitHubOAuthOptions>(builder.Configuration.GetSection(GitHubOAuthOptions.SectionName));

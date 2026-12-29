@@ -1,0 +1,11 @@
+@if (Reason is not null)
+{
+    <span class="announcement-impact">
+        <MudIcon Icon="@Icons.Material.Filled.Flag" Size="Size.Small" />
+        High impact &middot; @Reason
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired] public string? Reason { get; set; }
+}

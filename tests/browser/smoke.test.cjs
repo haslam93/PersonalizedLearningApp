@@ -129,9 +129,15 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
 
         await t.test("the agenda previews a session without starting it and links to the filtered plan", async () => {
             const agenda = page.locator("#study-agenda");
+            const more = agenda.locator(".agenda-expand");
+            if (await more.isVisible()) {
+                await more.click();
+                await agenda.locator('.agenda-expand[aria-expanded="true"]').waitFor();
+                assert.ok(await agenda.locator(".agenda-item").count() > 6);
+            }
             const titles = await agenda.locator(".agenda-topic strong").allTextContents();
             assert.ok(titles.length > 1);
-            await agenda.locator("button").nth(1).press("Enter");
+            await agenda.locator(".agenda-item").nth(1).press("Enter");
             await page.locator("#focus-title").filter({ hasText: titles[1] }).waitFor();
             assert.match(await page.locator(".focus-context").innerText(), /0% recorded progress/);
             assert.equal(await page.locator(".focus-session [role=status]").count(), 0);
@@ -163,6 +169,30 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
             await page.waitForFunction(before => document.querySelectorAll("time.milestone-date").length > before, count);
             await page.getByRole("tab", { name: "Dashboard", exact: true }).click();
             await dashboard(page);
+        });
+
+        await t.test("guided labs are bookmarkable and the code examples copy as plain text", async () => {
+            await page.locator(".guided-labs-link").click();
+            await page.waitForURL(/view=plan&focus=labs/);
+            await page.reload();
+            const cards = page.locator(".planner-item-card");
+            await cards.first().waitFor();
+            assert.ok(await cards.count() >= 6);
+            assert.equal(await cards.locator(".lab-guide").count(), await cards.count());
+            const lab = cards.filter({ hasText: "Fabric Eventhouse" }).first().locator(".lab-guide");
+            await lab.locator("summary").press("Enter");
+            await lab.locator(".lab-question").waitFor();
+            assert.match(await lab.locator("pre").first().innerText(), /datatable/);
+            await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+                configurable: true, value: { writeText: async text => { window.testCopiedExample = text; } }
+            }));
+            await lab.getByRole("button", { name: /^Copy example/ }).first().click();
+            await page.waitForFunction(() => typeof window.testCopiedExample === "string");
+            assert.equal(await page.evaluate(() => window.testCopiedExample), await lab.locator("code").first().textContent());
+            await noHorizontalOverflow(page);
+            await page.getByRole("tab", { name: "Dashboard", exact: true }).click();
+            await dashboard(page);
+            assert.equal(new URL(page.url()).searchParams.get("focus"), null);
         });
 
         await t.test("topic map opens an exact plan filter and browser back works", async () => {
@@ -336,6 +366,88 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
             await page.keyboard.press("Tab");
             const focus = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
             assert.notEqual(focus, "none");
+        });
+
+        await t.test("progress and completion persist on the dashboard without a trip to Plan", async () => {
+            const focus = page.locator(".focus-session");
+            const title = (await focus.locator("#focus-title").innerText()).trim();
+            await focus.getByRole("button", { name: /^Progress options/ }).press("Enter");
+            await focus.getByRole("button", { name: "Set progress to 50%" }).click();
+            await focus.locator(".focus-context").filter({ hasText: "50% recorded progress" }).waitFor();
+            await page.reload();
+            await dashboard(page);
+            await page.locator(".agenda-item").filter({ hasText: title }).click();
+            await focus.locator(".focus-context").filter({ hasText: "50% recorded progress" }).waitFor();
+            await focus.getByRole("button", { name: /^Progress options/ }).click();
+            assert.equal(await focus.getByRole("button", { name: "Set progress to 25%" }).count(), 0);
+            await focus.getByRole("button", { name: `Mark complete: ${title}`, exact: true }).click();
+            await page.locator(".agenda-topic").filter({ hasText: title }).waitFor({ state: "detached" });
+            assert.notEqual((await focus.locator("#focus-title").innerText()).trim(), title);
+            assert.equal(new URL(page.url()).searchParams.get("view"), null);
+            await page.reload();
+            await dashboard(page);
+            assert.equal(await page.locator(".agenda-topic").filter({ hasText: title }).count(), 0);
+            await page.locator(".dashboard-history-event").filter({ hasText: title }).first().waitFor();
+
+            const row = page.locator("#study-agenda li").nth(1);
+            const next = await row.locator(".agenda-topic strong").innerText();
+            await row.getByRole("button", { name: /^Mark complete:/ }).click();
+            await page.locator(".agenda-topic").filter({ hasText: next }).waitFor({ state: "detached" });
+            assert.equal(new URL(page.url()).searchParams.get("view"), null);
+        });
+
+        await t.test("an inline update keeps an unrelated Plan draft and blocked work resumes at the same percentage", async () => {
+            await page.locator(".guided-labs-link").click();
+            const cards = page.locator(".planner-item-card");
+            const lab = cards.filter({ hasText: "one APIM contract" });
+            await cards.filter({ hasText: "invoice accuracy" }).getByRole("button", { name: "Update", exact: true }).click();
+            const draft = page.locator(".editor-card").getByLabel("Category", { exact: true });
+            await draft.fill("My unsaved trial notes");
+            await draft.press("Tab");
+            const options = lab.getByRole("button", { name: /^Progress options/ });
+            await options.click();
+            await lab.getByRole("button", { name: "Set progress to 25%" }).click();
+            await lab.locator(".planner-item-progress").filter({ hasText: "25%" }).waitFor();
+            await options.click();
+            await lab.getByRole("button", { name: "Mark blocked" }).click();
+            await lab.locator(".planner-item-footer").getByText("Blocked", { exact: true }).waitFor();
+            assert.equal(await draft.inputValue(), "My unsaved trial notes");
+            await page.reload();
+            await options.click();
+            await lab.getByRole("button", { name: "Resume", exact: true }).click();
+            await lab.locator(".planner-item-footer").getByText("In progress", { exact: true }).waitFor();
+            assert.match(await lab.locator(".planner-item-progress").innerText(), /25%/);
+        });
+
+        await t.test("mobile lab guides and announcement filters work without relying on a live RSS result", async () => {
+            await page.setViewportSize({ width: 390, height: 844 });
+            const guide = page.locator(".planner-item-card").filter({ hasText: "invoice accuracy" }).locator(".lab-guide");
+            await guide.locator("summary").click();
+            await guide.getByText("Setup:", { exact: true }).waitFor();
+            await guide.locator("pre").first().scrollIntoViewIfNeeded();
+            assert.match(await guide.locator("pre").first().innerText(), /Invoice total/);
+            await noHorizontalOverflow(page);
+            await page.locator(".mud-snackbar").first().waitFor({ state: "hidden" });
+            await page.screenshot({ path: path.join(artifacts, "lab-mobile-dark.png") });
+            await page.goto(url);
+            await dashboard(page);
+            const panel = page.locator(".announcement-panel");
+            const high = panel.getByRole("checkbox", { name: "High impact only" });
+            const seen = panel.getByRole("checkbox", { name: "Include seen" });
+            assert.equal(await seen.isChecked(), false);
+            await high.check();
+            await seen.check();
+            await panel.getByRole("button", { name: "Industry", exact: true }).click();
+            await panel.locator('button[aria-pressed="true"]').filter({ hasText: "Industry" }).waitFor();
+            assert.equal(await high.isChecked(), true);
+            assert.equal(await seen.isChecked(), true);
+            assert.equal(await panel.locator(".announcement-card:not(:has(.announcement-impact))").count(), 0);
+            await noHorizontalOverflow(page);
+            await high.uncheck();
+            await panel.getByRole("button", { name: "Microsoft updates", exact: true }).click();
+            await panel.locator('button[aria-pressed="true"]').filter({ hasText: "Microsoft updates" }).waitFor();
+            await panel.locator(".announcement-toolbar").scrollIntoViewIfNeeded();
+            await page.screenshot({ path: path.join(artifacts, "feed-mobile-dark.png") });
         });
 
         await t.test("all tabs survive at mobile width without page overflow", async () => {

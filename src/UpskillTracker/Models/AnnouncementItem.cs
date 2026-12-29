@@ -16,5 +16,7 @@ public class AnnouncementItem
 
     public string Topic { get; init; } = string.Empty;
 
+    public string? ImpactReason { get; init; }
+
     public string SourceUrl { get; init; } = string.Empty;
 }

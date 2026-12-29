@@ -3,12 +3,19 @@
 @inject IDialogService DialogService
 @inject IJSRuntime JSRuntime
 @inject BrowserTimeZoneService BrowserTimeZone
+@inject UpskillTracker.Data.LearningRadarCatalog Catalog
 
 <div class="section-shell">
     @{ var filteredItems = FilteredItemList; }
     <div class="studio-heading planner-intro-card">
         <h2>Learning plan</h2>
-        <span role="status">@selectedFocusFilter &middot; @filteredItems.Count item@(filteredItems.Count == 1 ? "" : "s")</span>
+        <span role="status">
+            @selectedFocusFilter &middot; @filteredItems.Count item@(filteredItems.Count == 1 ? "" : "s")
+            @if (selectedFocusFilter == "Guided labs")
+            {
+                <span>&middot; @filteredItems.Sum(LearningInsightsBuilder.RemainingHours).ToString("0.#") h left</span>
+            }
+        </span>
     </div>
 
     @if (FabricSprintItems.Count > 0)
@@ -37,7 +44,7 @@
                 {
                     var step = FabricSprintItems[index];
                     var stepNumber = index + 1;
-                    <MudItem xs="12" sm="6" lg="4">
+                    <MudItem xs="12" sm="6" lg="4" Class="step-row" @key="step.Id">
                         <button type="button" class="@GetSprintStepClass(step)" @onclick="@(() => BeginEditAsync(step))">
                             <span class="planner-sprint-step-number">@stepNumber</span>
                             <span class="planner-sprint-step-content">
@@ -46,6 +53,7 @@
                             </span>
                             <MudIcon Icon="@GetSprintStepIcon(step)" Color="@GetStatusColor(step.Status)" Size="Size.Small" />
                         </button>
+                        <TrainingCardActions Item="step" Compact="true" Disabled="@(editingItem.Id == step.Id)" OnChanged="ReloadCardsAsync" />
                     </MudItem>
                 }
             </MudGrid>
@@ -65,12 +73,13 @@
             <MudGrid Spacing="2">
                 @foreach (var eventItem in ActiveEventItems.Take(3))
                 {
-                    <MudItem xs="12" md="4">
+                    <MudItem xs="12" md="4" Class="step-row" @key="eventItem.Id">
                         <button type="button" class="planner-event-item" @onclick="@(() => BeginEditAsync(eventItem))">
                             <MudText Typo="Typo.overline">@eventItem.TargetDate.ToString("MMM d, yyyy")</MudText>
                             <MudText Typo="Typo.subtitle2">@eventItem.Title</MudText>
                             <MudText Typo="Typo.caption" Class="mud-secondary-text">@eventItem.Category</MudText>
                         </button>
+                        <TrainingCardActions Item="eventItem" Compact="true" Disabled="@(editingItem.Id == eventItem.Id)" OnChanged="ReloadCardsAsync" />
                     </MudItem>
                 }
             </MudGrid>
@@ -112,9 +121,9 @@
                     </button>
                 </MudItem>
                 <MudItem xs="6" md="2">
-                    <button type="button" class="planner-focus-stat planner-focus-button planner-focus-stat-events" @onclick="@(() => SetFocusFilter("Events"))">
-                        <MudText Typo="Typo.h5">@ActiveEventItems.Count</MudText>
-                        <MudText Typo="Typo.caption">Events</MudText>
+                    <button type="button" class="planner-focus-stat planner-focus-button" @onclick="@(() => SetFocusFilter("Guided labs"))">
+                        <MudText Typo="Typo.h5">@items.Count(item => Catalog.GetGuide(item) is not null)</MudText>
+                        <MudText Typo="Typo.caption">Guided labs</MudText>
                     </button>
                 </MudItem>
             </MudGrid>
@@ -160,10 +169,10 @@
                             <MudPaper Class="@GetPlannerCardClass(context)" Elevation="0">
                                 <MudStack Row="true" Wrap="Wrap.Wrap" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start" Spacing="2">
                                     <div class="flex-1">
-                                        <MudText Typo="Typo.overline" Class="planner-item-domain">@context.Domain • @context.Category</MudText>
                                         <MudText Typo="Typo.h6">@context.Title</MudText>
+                                        <MudText Typo="Typo.body2" Class="planner-item-domain">@context.Domain • @context.Category</MudText>
                                     </div>
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Edit" OnClick="@(() => BeginEditAsync(context))">
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Edit" OnClick="@(() => BeginEditAsync(context))">
                                         Update
                                     </MudButton>
                                 </MudStack>
@@ -176,14 +185,18 @@
                                         @TrainingPlanPrioritizer.GetCommitmentLabel(context, today)
                                     </MudChip>
                                     <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default">@context.Type</MudChip>
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default">Priority @context.Priority</MudChip>
+                                    <MudText Typo="Typo.caption" Class="mud-secondary-text align-self-center">@context.EstimatedHours.ToString("0.#") h</MudText>
                                 </MudStack>
 
                                 @if (!string.IsNullOrWhiteSpace(context.Description))
                                 {
                                     <MudText Typo="Typo.body2" Class="mt-3 mud-secondary-text">@context.Description</MudText>
                                 }
-                                @if (LearningInsightsBuilder.ReadBrief(context.Notes) is { } brief)
+                                @if (Catalog.GetGuide(context) is { } guide)
+                                {
+                                    <LabWalkthrough Guide="guide" Brief="@LearningInsightsBuilder.ReadBrief(context.Notes)" />
+                                }
+                                else if (LearningInsightsBuilder.ReadBrief(context.Notes) is { } brief)
                                 {
                                     <details class="product-lab">
                                         <summary>First 15 minutes &amp; completion criteria</summary>
@@ -214,7 +227,7 @@
                                 }
 
                                 <MudStack Row="true" Wrap="Wrap.Wrap" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Spacing="1" Class="planner-item-footer mt-3">
-                                    <MudText Typo="Typo.caption" Class="mud-secondary-text">@context.EstimatedHours.ToString("0.#") planned hours • status updated @FormatAbsolute(context.LastStatusChangedUtc)</MudText>
+                                    <TrainingCardActions Item="context" Disabled="@(editingItem.Id == context.Id)" OnChanged="ReloadCardsAsync" />
                                     <MudChip T="string" Variant="Variant.Filled" Color="@GetStatusColor(context.Status)" Size="Size.Small">@(context.Status switch { TrackerStatus.NotStarted => "Not started", TrackerStatus.InProgress => "In progress", _ => context.Status.ToString() })</MudChip>
                                 </MudStack>
                             </MudPaper>
@@ -325,7 +338,7 @@
     private string selectedFocusFilter = "Do next";
     private DateTime? targetDate;
     private DateTime today => BrowserTimeZone.Today;
-    private static readonly string[] FocusFilterOptions = ["Do next", "Urgent reviews", "Fabric sprint", "Events", "All work", "At risk", "Due soon", "In progress", "Core commitments", "Nice to have", "Certifications"];
+    private static readonly string[] FocusFilterOptions = ["Do next", "Urgent reviews", "Guided labs", "Fabric sprint", "Events", "All work", "At risk", "Due soon", "In progress", "Core commitments", "Nice to have", "Certifications"];
     private string? selectedDomain;
     private int appliedNavigationRequestId = -1;
     private bool hasLoaded;
@@ -394,9 +407,12 @@
         .OrderForFocus(FabricSprintItems.Where(TrainingPlanPrioritizer.IsActionable), today)
         .FirstOrDefault();
 
+    // A shortcut on another card must not replace an unsaved editor draft.
+    private async Task ReloadCardsAsync() => items = await TrackerService.GetTrainingItemsAsync();
+
     private async Task LoadAsync()
     {
-        items = await TrackerService.GetTrainingItemsAsync();
+        await ReloadCardsAsync();
         resources = await TrackerService.GetResourcesAsync(includeNotebookLinks: false);
         if (editingItem.Id != 0)
         {
@@ -508,6 +524,7 @@
     {
         "Do next" => TrainingPlanPrioritizer.IsActionable(item) && !TrainingPlanPrioritizer.IsNiceToHave(item),
         "Urgent reviews" => TrainingPlanPrioritizer.IsUrgentReview(item, today),
+        "Guided labs" => Catalog.GetGuide(item) is not null,
         "Fabric sprint" => IsFabricSprintItem(item),
         "Events" => item.Type == UpskillTracker.Models.TrainingItemType.Event,
         "At risk" => TrainingPlanPrioritizer.IsAtRisk(item, today),
@@ -666,8 +683,4 @@
         };
     }
 
-    private static string FormatAbsolute(DateTime? timestamp)
-        => timestamp.HasValue
-            ? timestamp.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt")
-            : "Not tracked yet";
 }

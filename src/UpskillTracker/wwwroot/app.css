@@ -411,14 +411,6 @@ a,
     padding: 1.2rem;
 }
 
-.certification-goal-card {
-    border-left: 4px solid #d97706;
-}
-
-.certification-catalog-entry {
-    border-left: 4px solid #4f46e5;
-}
-
 .certification-summary-grid .mud-grid-item,
 .certification-goals-card .mud-grid-item,
 .certification-catalog-card .mud-grid-item {
@@ -675,14 +667,6 @@ a,
     transform: translateY(-2px);
 }
 
-.announcement-toolbar {
-    align-items: center;
-}
-
-.announcement-seen-toggle {
-    margin-left: auto;
-}
-
 .announcement-feed-list {
     max-height: 52rem;
     overflow-y: auto;
@@ -699,10 +683,6 @@ a,
 }
 
 @media (max-width: 959.98px) {
-    .announcement-seen-toggle {
-        margin-left: 0;
-    }
-
     .announcement-feed-list {
         max-height: none;
         overflow-y: visible;
@@ -1433,7 +1413,6 @@ a,
 .learning-tool-card {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(247, 250, 255, 0.94));
     border: 1px solid rgba(148, 163, 184, 0.22);
-    border-left: 5px solid #3b6cff;
     border-radius: 22px;
     min-height: 100%;
     padding: 1.3rem;
