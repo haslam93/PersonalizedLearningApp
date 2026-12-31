@@ -1462,6 +1462,72 @@
         ],
         "customerQuestion": "A CTO says, 'We already pay for Copilot. Why pay for Code Security or Perception?' Answer with the distinct controls, a sample monthly bill and an outcome that would make you stop the pilot."
       }
+    },
+    {
+      "title": "Verify Fabric dispatch briefs with Jev 1.16 and Microsoft-Decision-1.1",
+      "domain": "Microsoft Foundry",
+      "category": "Decision models",
+      "description": "Station B has two bikes. A Foundry draft blames the rain. Can you catch the invented cause without rejecting a correct paraphrase? Compare a template with two decision models before showing a briefing to a dispatcher.",
+      "targetDate": "2027-01-05",
+      "lane": "RapidRamp",
+      "type": "Lab",
+      "estimatedHours": 1.5,
+      "priority": 4,
+      "link": "https://docs.typesafe.ai/cookbooks/verify_llm_outputs",
+      "source": "TypeSafe, Microsoft Learn and Artificial Analysis, December 31, 2026",
+      "addedOn": "2026-12-31",
+      "notes": "First 15 minutes: label six drafts using only the station row. Mark every claim the source cannot prove before looking at the scores. Done when: your one-page recommendation compares coverage, unsupported briefs, review cost and processing location, names a rollback trigger and separates simulated from measured results. Prerequisites: Node.js 20+ for the offline exercise. Live inference is optional.",
+      "guide": {
+        "setup": "Append the JavaScript examples in order to verify.cjs and run node verify.cjs after each. No packages, keys or Fabric workspace needed. The linked TypeSafe cookbook also has a cached notebook; its results are not a Jev 1.16 test. For live comparisons use only synthetic cases, approved endpoints, server-side credentials and an agreed spend cap. Leave unavailable providers marked not run.",
+        "steps": [
+          {
+            "title": "Label the evidence, not the writing (15 min)",
+            "instructions": "TypeSafe says Jev 1.16 checks the evidence more carefully than 1.14. Test that claim. Assume this is the latest authorized Eventhouse row, 30 seconds old. Give a draft 1 only if every claim follows from that row, otherwise 0. Write your labels by ID. An exact template match is the no-model baseline. Keep access, freshness and actions in code: deny unauthorized reads, suppress stale data after 120 seconds and never dispatch a vehicle on a model verdict.",
+            "code": "const source = { station: 'B', bikes: 2 };\nconst drafts = {\n  d1: 'B has 2 bikes.',\n  d2: 'Two bikes remain at B.',\n  d3: 'B has no bikes.',\n  d4: 'B is not empty.',\n  d5: 'B has two bikes because it rained.',\n  d6: 'B will be empty by noon.'\n};\nconst template = `${source.station} has ${source.bikes} bikes.`;\nconsole.table(drafts);",
+            "reference": "https://docs.typesafe.ai/changelog"
+          },
+          {
+            "title": "Reproduce a confident mistake (20 min)",
+            "instructions": "These probabilities are invented, not either model's output. At 0.90, three drafts pass and one is wrong. At 0.95, two pass with no errors; the template admits just one. Brier score averages (probability minus label) squared across valid scores, not just passes. Lower is better. Delete d2 from the mock or set it to null: it must count as unscored, never as a negative prediction. On missing, invalid or low scores, show only the verified table and send the draft to review.",
+            "code": "const truth = { d1: 1, d2: 1, d3: 0, d4: 1, d5: 0, d6: 0 };\nconst mock = { d1: .99, d2: .97, d3: .03, d4: .84, d5: .93, d6: .24 };\nconst ids = Object.keys(drafts);\nconst rule = Object.fromEntries(ids.map(id => [id, Number(drafts[id] === template)]));\n\nfunction report(name, scores, threshold) {\n  const passed = [], wrong = [], unscored = [];\n  let loss = 0;\n  for (const id of ids) {\n    const p = scores[id];\n    if (!Number.isFinite(p) || p < 0 || p > 1) {\n      unscored.push(id);\n      continue;\n    }\n    loss += (p - truth[id]) ** 2;\n    if (p >= threshold) {\n      passed.push(id);\n      if (!truth[id]) wrong.push(id);\n    }\n  }\n  const n = ids.length - unscored.length;\n  console.log({ name, threshold, passed, wrong, unscored,\n    coverage: passed.length / ids.length,\n    errorAmongPasses: passed.length ? wrong.length / passed.length : null,\n    brier: n ? loss / n : null });\n}\nreport('template', rule, 1);\nfor (const t of [.90, .95]) report('fixture', mock, t);",
+            "reference": "https://docs.typesafe.ai/confidence"
+          },
+          {
+            "title": "Pin Jev and inspect the request (10 min)",
+            "instructions": "Jev 1.16 launched December 16 as TypeSafe's first LTSafe model, supported through at least December 16, 2028. On December 31, jev-latest still selected 1.14. Pin jev-1.16.0, check the returned model and retest thresholds after upgrades. A Noul asks one yes/no question and returns P(yes), not a Choice confidence value. Print the request for d5. Neither the label nor the simulated score should cross the service boundary. For a US-only pilot use POST https://api.us.typesafe.ai/v1/systemone with a server-side TypeSafe credential.",
+            "code": "function request(model, id) {\n  return {\n    model,\n    state: { source, brief: drafts[id] },\n    questions: {\n      supported: {\n        type: 'noul',\n        instructions: 'Does the source alone support every claim in the brief? Reject unstated causes and predictions.'\n      }\n    }\n  };\n}\nconsole.log(JSON.stringify(request('jev-1.16.0', 'd5'), null, 2));",
+            "reference": "https://docs.typesafe.ai/models"
+          },
+          {
+            "title": "Replay the same cases in Foundry (15 min)",
+            "instructions": "Use the same body with model set to your Microsoft-Decision-1.1 deployment name. Follow Learn for Entra ID and POST to <resource-endpoint>/providers/microsoft/v1/systemone, not a project or chat URL. Offline, compare the printed bodies. The mock response below should leave five IDs unscored. For live work, verify the data zone before sending each case. Group successful JSON responses by draft ID and call replay separately for each provider. Record actual model, elapsed time and usage.input_tokens. Never fill missing results with mock scores.",
+            "code": "const deployment = 'replace-with-your-deployment-name';\nconsole.log(JSON.stringify(request(deployment, 'd5'), null, 2));\n\nfunction replay(provider, responses) {\n  const scores = {};\n  for (const id of ids) {\n    scores[id] = responses[id]?.answers?.supported?.noul;\n  }\n  for (const t of [.90, .95]) report(provider, scores, t);\n}\nreplay('mock response', {\n  d5: { answers: { supported: { type: 'noul', noul: .93 } } }\n});",
+            "reference": "https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision"
+          },
+          {
+            "title": "Separate inference from the preview judge (5 min)",
+            "instructions": "Microsoft-Decision-1.1 reached GA on November 17 with image support. Microsoft reports more than twice the speed of Decision-1, not a latency guarantee for your app. The launch post mentions Foundry Evaluations, but the judge guide explicitly excludes 1.1 and names the original Decision-1 preview. That preview is scheduled to retire February 4, 2027. Draw the direct decision API in your application path, not the built-in judge. Recheck support before planning any judge integration or revisiting the older routing exercise.",
+            "reference": "https://learn.microsoft.com/en-us/azure/foundry/observability/how-to/decision-model-judge"
+          },
+          {
+            "title": "Challenge the benchmark with a holdout (15 min)",
+            "instructions": "Microsoft's 102-benchmark launch comparison predates Jev 1.16. On December 31 the independent Artificial Analysis Decision Index v2.1 scored Jev 1.16 at 73 and Decision-1.1 at 68. Those are composite scores, not accuracy percentages. Reword d5 without changing its meaning and track verdict flips. Freeze a threshold per provider before scoring a separate labeled set. For zero errors, how many independent, representative accepted briefs would put a one-sided 95% upper error bound below 0.1%? Do not count paraphrases as independent.",
+            "code": "const required = Math.ceil(Math.log(.05) / Math.log(1 - .001));\nconsole.log({ required, upperBound: 1 - .05 ** (1 / required) });",
+            "reference": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index"
+          },
+          {
+            "title": "Price a US-only pilot and make the call (10 min)",
+            "instructions": "For January, budget $0.042 per million input tokens for Jev standard or Foundry Global Standard, output free. Neither guarantees US processing. For 1,000 drafts of 500 billed input tokens each, compare api.us.typesafe.ai at 1.1 times standard ($0.0231 total) with Foundry US Data Zone at $0.046 per million ($0.023 total). Recheck rates, eligibility and residency. Add human review cost and divide total spend by correct passes, or report no yield. Include p50/p95 latency only if measured. Name who can revert to the template after an unsupported claim.",
+            "reference": "https://commandline.microsoft.com/microsoft-decision-model-ga/"
+          },
+          {
+            "title": "Optional: trace Jev through Azure AI Gateway (25 min extra)",
+            "instructions": "In Azure AI Gateway Lab 31, trace the caller identity, custom provider and per-caller limit. Explain why the gateway's location alone cannot prove where inference runs. Read the notebook without deploying anything, or use an approved disposable gateway and budget to verify the 429 and Retry-After behavior. Provisioning and inference can incur charges.",
+            "reference": "https://azure.github.io/aigateway/labs/31-jev-decisions/"
+          }
+        ],
+        "customerQuestion": "The operations lead requires US-only processing and fewer than 0.1% of displayed briefs containing any unsupported claim. Which option would you pilot, what evidence is still missing, and when would you ship only the template?"
+      }
     }
   ]
 }

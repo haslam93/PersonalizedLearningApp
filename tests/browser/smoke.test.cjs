@@ -177,8 +177,13 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
             await page.reload();
             const cards = page.locator(".planner-item-card");
             await cards.first().waitFor();
-            assert.ok(await cards.count() >= 6);
+            assert.ok(await cards.count() >= 7);
             assert.equal(await cards.locator(".lab-guide").count(), await cards.count());
+            const verifier = cards.filter({ hasText: "Jev 1.16" }).locator(".lab-guide");
+            await verifier.locator("summary").press("Enter");
+            await verifier.locator(".lab-question").waitFor();
+            assert.match(await verifier.innerText(), /Microsoft-Decision-1\.1/);
+            assert.match(await verifier.locator("pre").first().innerText(), /const drafts/);
             const lab = cards.filter({ hasText: "Fabric Eventhouse" }).first().locator(".lab-guide");
             await lab.locator("summary").press("Enter");
             await lab.locator(".lab-question").waitFor();
@@ -401,7 +406,10 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
             const cards = page.locator(".planner-item-card");
             const lab = cards.filter({ hasText: "one APIM contract" });
             await cards.filter({ hasText: "invoice accuracy" }).getByRole("button", { name: "Update", exact: true }).click();
-            const draft = page.locator(".editor-card").getByLabel("Category", { exact: true });
+            const editor = page.locator(".editor-card");
+            await editor.getByText("Edit training item", { exact: true }).waitFor();
+            const draft = editor.getByLabel("Category", { exact: true });
+            assert.equal(await draft.inputValue(), "Content Understanding");
             await draft.fill("My unsaved trial notes");
             await draft.press("Tab");
             const options = lab.getByRole("button", { name: /^Progress options/ });

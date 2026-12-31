@@ -42,15 +42,19 @@ public sealed class LearningRadarInitializationTests
             .Where(item => item.TargetDate <= today.AddDays(7)).ToList();
         var catalog = app.Services.GetRequiredService<LearningRadarCatalog>();
         var labs = firstWeek.Where(item => item.Type == TrainingItemType.Lab).ToList();
-        Assert.Equal(6, labs.Count);
-        Assert.Equal(7m, labs.Sum(item => item.EstimatedHours));
+        Assert.Equal(6, labs.Count(item => item.TargetDate <= today.AddDays(5)));
+        var decisionLab = Assert.Single(labs, item => item.TargetDate > today.AddDays(5));
+        Assert.Equal(today.AddDays(7), decisionLab.TargetDate);
+        Assert.Contains("Jev 1.16", decisionLab.Title);
+        Assert.Contains("Microsoft-Decision-1.1", decisionLab.Title);
+        Assert.Equal(8.5m, labs.Sum(item => item.EstimatedHours));
         Assert.All(labs, item =>
         {
-            Assert.True(item.TargetDate <= today.AddDays(5));
             Assert.NotEmpty(Assert.IsType<LabGuide>(catalog.GetGuide(item)).Steps);
             Assert.DoesNotContain(catalog.GetGuide(item)!.CustomerQuestion, item.Notes);
         });
-        Assert.Equal(9m, firstWeek.Sum(item => item.EstimatedHours));
+        Assert.DoesNotContain(firstWeek, item => item.TargetDate == today.AddDays(3));
+        Assert.Equal(10.5m, firstWeek.Sum(item => item.EstimatedHours));
         Assert.Contains("Fabric Eventhouse", firstWeek[0].Title);
         Assert.Contains(firstWeek, item => item.Title.Contains("who pays") && item.TargetDate == today);
         Assert.Contains(firstWeek, item => item.Title.Contains(".NET 8") && item.TargetDate == today);
