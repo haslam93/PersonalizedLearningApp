@@ -406,7 +406,10 @@ test("protected, persistent, accessible learning journeys", { timeout: 240000 },
             const cards = page.locator(".planner-item-card");
             const lab = cards.filter({ hasText: "one APIM contract" });
             await cards.filter({ hasText: "invoice accuracy" }).getByRole("button", { name: "Update", exact: true }).click();
-            const draft = page.locator(".editor-card").getByLabel("Category", { exact: true });
+            const editor = page.locator(".editor-card");
+            await editor.getByText("Edit training item", { exact: true }).waitFor();
+            const draft = editor.getByLabel("Category", { exact: true });
+            assert.equal(await draft.inputValue(), "Content Understanding");
             await draft.fill("My unsaved trial notes");
             await draft.press("Tab");
             const options = lab.getByRole("button", { name: /^Progress options/ });
