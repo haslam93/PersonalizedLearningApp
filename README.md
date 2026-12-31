@@ -2,7 +2,7 @@
 title: Hammad's Learning Portal
 description: Personal learning and certification tracker with actionable planning, learning history, personal tools, GitHub Copilot chat, and Azure deployment automation
 author: Microsoft
-ms.date: 2026-12-29
+ms.date: 2026-12-31
 ms.topic: overview
 keywords:
   - learning portal
@@ -84,14 +84,15 @@ Edge profile to use its existing tenant workspaces; the app does not provision
 resources, change permissions, publish agents, or ingest M365 data. Lab briefs
 use synthetic or public data and do not require new paid capacity.
 
-Two optional, 3.5-hour learning items cover
-[Jev](https://docs.typesafe.ai/introduction) versus
-[Microsoft-Decision-1](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision)
-and Foundry IQ versus Fabric IQ. Both include a 15-minute first step, access
-prerequisites, and a concrete completion artifact. Typed outputs are not
-guarantees of correct decisions; evaluate accuracy and calibration on labeled
-examples. New radar items also import their primary reference into Resources,
-where that exact reference ranks ahead of generic matches.
+The optional ticket-routing and Foundry IQ versus Fabric IQ exercises total
+3.5 hours. For the original routing exercise, use the current
+[Jev model IDs](https://docs.typesafe.ai/models) and
+[Microsoft-Decision-1.1 inference guide](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision).
+Microsoft lists the original Decision-1 preview for
+[retirement on February 4, 2027](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule).
+The [preview judge guide](https://learn.microsoft.com/en-us/azure/foundry/observability/how-to/decision-model-judge)
+excludes 1.1; direct inference is a separate capability. New radar items
+import their primary reference into Resources ahead of generic matches.
 
 ### OneNote learning notebook bridge
 
@@ -167,11 +168,12 @@ matching items or re-adding items deleted after the update.
 * Fabric hardening and architecture practice, plus separate study dates for 2026 Build, GitHub Universe, and Microsoft Ignite recordings
 * GH-600 recorded as completed, with study targets for AI-103 on June 18 and DP-600 on August 13, 2027
 
-### Hands-on week: December 29 to January 3
+### Hands-on plan: December 29 to January 5
 
-The six guided labs take seven hours. The first three build one customer
-demo; the remaining labs can be taken independently. These are study
-targets, not product release dates. January 1 is free.
+The seven [guided labs](https://halearningapp.azurewebsites.net/?view=plan&focus=labs)
+take 8.5 hours, or 10.5 hours including the three deadline reviews below.
+The first three labs build one customer demo; the rest can be taken
+independently. These are study targets, not release dates. January 1 is free.
 
 | Study date | Deliverable | Time |
 | --- | --- | ---: |
@@ -181,6 +183,13 @@ targets, not product release dates. January 1 is free.
 | Jan 2, 2027 | APIM v2 Unified Model API alias, backend switch, quotas and rollback | 60 min |
 | Jan 2 | Content Understanding invoice comparison, processing boundary and review cost | 60 min |
 | Jan 3 | Copilot review, Code Security AI Scan billing and a Perception decision exercise without tenant access | 60 min |
+| Jan 5 | Jev 1.16 and Microsoft-Decision-1.1: verify dispatch briefs against a Fabric row and defend a US-only pilot | 90 min |
+
+The January 5 lab runs offline with Node.js 20+. Compare a template with
+simulated decisions before trying the same question on approved endpoints.
+The [TypeSafe verification cookbook](https://docs.typesafe.ai/cookbooks/verify_llm_outputs)
+includes a cached notebook. [Azure AI Gateway Lab 31](https://azure.github.io/aigateway/labs/31-jev-decisions/)
+is an optional 25-minute extension; live use requires approved resources and a budget.
 
 Two half-hour reviews on December 29 cover the Copilot billing change and
 the .NET 10 upgrade. Power BI retirement planning on January 4 adds an hour

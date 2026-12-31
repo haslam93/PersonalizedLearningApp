@@ -2,7 +2,7 @@
 title: Changelog
 description: Chronological record of major product, infrastructure, deployment, authentication, and documentation changes for Hammad's Learning Portal
 author: Microsoft
-ms.date: 2026-12-29
+ms.date: 2026-12-31
 ms.topic: reference
 keywords:
   - changelog
@@ -12,6 +12,13 @@ keywords:
   - deployment
 estimated_reading_time: 6
 ---
+
+## 2026-12-31
+
+### Decision-model verification lab
+
+* Added a 90-minute urgent lab for January 5 comparing Jev 1.16 and Microsoft-Decision-1.1 against a template for Fabric dispatch briefs. It includes a runnable offline fixture, an optional live comparison, a US processing and cost exercise, and a customer decision brief.
+* Kept the optional June routing lesson and existing study dates intact. The guide does not invoke models or provision resources.
 
 ## 2026-12-29
 

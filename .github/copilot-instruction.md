@@ -2,7 +2,7 @@
 title: Copilot project memory
 description: Persistent summary of the Azure AI Upskilling Hub application, GitHub configuration, deployment model, and maintenance instructions for future coding sessions
 author: Microsoft
-ms.date: 2026-12-29
+ms.date: 2026-12-31
 ms.topic: reference
 keywords:
   - copilot
@@ -69,7 +69,7 @@ When making meaningful changes, update this file and also update
   * the ten weekly Microsoft Fabric steps follow the AI capstone, then production hardening, an OpenText-style content scenario, a DP-600 gap assessment, and a customer architecture review
   * the one-time `fabric-opentext-events-priorities-v2` refresh updates existing seeded titles and scheduling while preserving status, progress, notes, evidence, and completion history
   * `return-schedule-2026-12-v1` reschedules only missed known seeds, the three exact old architecture/capstone defaults and the January 1 optional code-review default. Save the marker with the changes; never roll forward dates on each startup. Radar rescheduling requires both a known title and its import marker. New radar entries keep their own dates and lanes.
-  * `?view=plan&focus=labs` includes all guided labs, even after completion. Six labs (seven hours) run Dec 29 to Jan 3. `architect-lab-week-2026-12-v1` shifts three priority-4 reading defaults once, only on exact original dates with import marker, source, unstarted status, zero progress and empty evidence. Keep the agenda expandable.
+  * `?view=plan&focus=labs` includes all guided labs, even after completion. Seven labs (8.5 hours) run Dec 29 to Jan 5. The Jan 5 Jev 1.16 / Microsoft-Decision-1.1 exercise verifies dispatch briefs offline or via approved direct inference, distinct from the optional June ticket-routing exercise. `architect-lab-week-2026-12-v1` shifts three priority-4 reading defaults once, only on exact original dates with import marker, source, unstarted status, zero progress and empty evidence. Keep the agenda expandable.
   * certifications reuse the existing `TrainingItems` table with `TrainingItemType.Certification`, avoiding a production schema migration
   * the Certifications tab tracks target date, progress, status, preparation notes, and evidence and can import curated Microsoft, GitHub, and Databricks goals
   * GH-600 is seeded as completed. The AI-103 and DP-600 study targets come from `CertificationCatalog` (June 18 and August 13, 2027).
